@@ -74,9 +74,9 @@
       </p>
 
       @if (game()?.game_type === 'form') {
-        @if (editingQuestion(); as q) {
+        @if (editingQuestion() || isAdding()) {
           <div class="card stack">
-            <h4>✏️ Modifier la question</h4>
+            <h4>@if (editingQuestion()) { ✏️ Modifier la question } @else { ➕ Ajouter une question }</h4>
             <div class="form-row">
               <label class="form-label">Intitulé</label>
               <input

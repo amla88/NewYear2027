@@ -40,6 +40,7 @@ export class GameSettings implements OnDestroy {
   protected readonly modeOptions: GameMode[] = ['individual', 'team'];
 
   readonly editingQuestion = signal<GameQuestion | null>(null);
+  readonly isAdding = signal<boolean>(false);
   readonly questionInput = signal<string>('');
   readonly pointsInput = signal<number>(0);
   readonly requiredInput = signal<boolean>(true);
@@ -71,6 +72,7 @@ export class GameSettings implements OnDestroy {
 
   startAddQuestion(): void {
     this.editingQuestion.set(null);
+    this.isAdding.set(true);
     this.questionInput.set('');
     this.pointsInput.set(1);
     this.requiredInput.set(true);
@@ -87,6 +89,7 @@ export class GameSettings implements OnDestroy {
 
   cancelEdit(): void {
     this.editingQuestion.set(null);
+    this.isAdding.set(false);
     this.questionInput.set('');
   }
 
