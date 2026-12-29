@@ -1005,6 +1005,53 @@ export class PartyDataService {
     this.games.set(this.games().map((g) => (g.id === gameId ? { ...g, mode } : g)));
   }
 
+  async addQuestion(gameId: string, question: Omit<GameQuestion, 'id'>): Promise<GameQuestion> {
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const q: GameQuestion = { ...question, id, sort_order: question.sort_order ?? 0 };
+
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.questions.push(q);
+      this.writeDemoStore(store);
+      this.questions.set([...this.questions(), q]);
+      return q;
+    }
+
+    const { data, error } = await this.supabase.from('game_questions').insert(q).select().single();
+    if (error) throw new Error(error.message);
+    this.questions.set([...this.questions(), q]);
+    return q as GameQuestion;
+  }
+
+  async updateQuestion(questionId: string, patch: Partial<GameQuestion>): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.questions = store.questions.map((q) => (q.id === questionId ? { ...q, ...patch } : q));
+      this.writeDemoStore(store);
+      this.questions.set([...store.questions]);
+      return;
+    }
+
+    const { error } = await this.supabase.from('game_questions').update(patch).eq('id', questionId);
+    if (error) throw new Error(error.message);
+    this.questions.set(this.questions().map((q) => (q.id === questionId ? { ...q, ...patch } : q)));
+  }
+
+  async deleteQuestion(questionId: string): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.questions = store.questions.filter((q) => q.id !== questionId);
+      this.writeDemoStore(store);
+      this.questions.set([...store.questions]);
+      return;
+    }
+
+    const { error } = await this.supabase.from('game_questions').delete().eq('id', questionId);
+    if (error) throw new Error(error.message);
+    this.questions.set(this.questions().filter((q) => q.id !== questionId));
+  }
+
   async updateScore(submissionId: string, score: number | null): Promise<void> {
     if (this.isDemoMode || !this.supabase) {
       const store = this.readDemoStore();

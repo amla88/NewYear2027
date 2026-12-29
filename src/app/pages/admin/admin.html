@@ -332,6 +332,13 @@
                     >
                       ⚙️ Paramètres
                     </a>
+                  } @else {
+                    <a
+                      [routerLink]="['/admin/game-settings', summary.game.slug]"
+                      class="btn btn--secondary btn--sm"
+                    >
+                      ⚙️ Paramètres
+                    </a>
                   }
                 </div>
               </div>

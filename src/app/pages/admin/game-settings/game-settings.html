@@ -67,11 +67,107 @@
       <h3>Questions</h3>
       <p class="small muted">
         @if (game()?.game_type === 'form') {
-          Configurez les questions dans l'onglet <strong>Réponses</strong> de l'administration.
+          Gérez les questions du questionnaire.
         } @else {
           Ce type de jeu ne possède pas de questions configurables.
         }
       </p>
+
+      @if (game()?.game_type === 'form') {
+        @if (editingQuestion(); as q) {
+          <div class="card stack">
+            <h4>✏️ Modifier la question</h4>
+            <div class="form-row">
+              <label class="form-label">Intitulé</label>
+              <input
+                class="input"
+                [(ngModel)]="questionInput"
+                placeholder="Ex: Quelle est votre film préféré ?"
+              />
+            </div>
+            <div class="form-row">
+              <label class="form-label">Type de champ</label>
+              <select class="input select" [(ngModel)]="fieldTypeInput">
+                <option value="short_text">Courte réponse</option>
+                <option value="long_text">Longue réponse</option>
+                <option value="number">Nombre</option>
+                <option value="choice">Choix multiple</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label class="form-label">Points</label>
+              <input
+                class="input"
+                type="number"
+                min="0"
+                [(ngModel)]="pointsInput"
+              />
+            </div>
+            <div class="form-row">
+              <label class="form-checkbox">
+                <input type="checkbox" [(ngModel)]="requiredInput" />
+                Question obligatoire
+              </label>
+            </div>
+            <div class="row row--end row--wrap">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="cancelEdit()">
+                Annuler
+              </button>
+              <button type="button" class="btn btn--primary btn--sm" (click)="saveQuestion()">
+                Enregistrer
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="row row--between row--wrap">
+            <button type="button" class="btn btn--primary btn--sm" (click)="startAddQuestion()">
+              + Ajouter une question
+            </button>
+          </div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Intitulé</th>
+                <th>Type</th>
+                <th>Points</th>
+                <th>Obligatoire</th>
+                <th class="table--right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (q of questions(); track q.id) {
+                <tr>
+                  <td>{{ q.label }}</td>
+                  <td class="small muted">{{ q.field_type }}</td>
+                  <td>{{ q.points }}</td>
+                  <td>{{ q.required ? 'Oui' : 'Non' }}</td>
+                  <td class="table--right">
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="editQuestion(q)"
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger btn--sm"
+                      (click)="deleteQuestion(q)"
+                    >
+                      Suppr.
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="muted small text-center">Aucune question configurée.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
     </section>
   }
 </div>
