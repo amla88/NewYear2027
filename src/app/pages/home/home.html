@@ -15,33 +15,11 @@
   }
 
   <section class="card stack">
-    <div class="row row--between">
-      <h2 class="card-title">Qui joue ?</h2>
-      @if (data.selectedPlayer(); as player) {
-        <span class="badge badge--open">Connecté</span>
-      }
-    </div>
-
-    <div class="field">
-      <label for="player-select" class="field__helper">
-        Sélectionnez votre prénom dans la liste (mémorisé sur ce téléphone)
-      </label>
-      <select
-        id="player-select"
-        class="select"
-        [value]="data.selectedPlayerId()"
-        (change)="onPlayerChange($event)"
-      >
-        <option value="">— Choisir un joueur —</option>
-        @for (player of data.players(); track player.id) {
-          <option [value]="player.id">
-            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
-          </option>
-        }
-      </select>
-    </div>
-
     @if (data.selectedPlayer(); as player) {
+      <div class="row row--between">
+        <h2 class="card-title">Qui joue ?</h2>
+        <span class="badge badge--open">Connecté</span>
+      </div>
       <p class="small muted">
         Bienvenue <strong class="gold">{{ player.name }}</strong> !
         @if (data.selectedPlayerTeam(); as team) {
@@ -52,6 +30,10 @@
           Vous jouez en solo pour le moment.
         }
       </p>
+    } @else {
+      <div class="card muted small">
+        Sélectionnez votre joueur dans la barre en haut pour commencer.
+      </div>
     }
   </section>
 

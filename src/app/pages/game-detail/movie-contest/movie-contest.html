@@ -22,22 +22,13 @@
       }
     </header>
 
-    <section class="card field">
-      <label for="movie-player-select" class="field__label">Joueur</label>
-      <select
-        id="movie-player-select"
-        class="select"
-        [value]="data.selectedPlayerId()"
-        (change)="onPlayerChange($event)"
-      >
-        <option value="">— Choisir un joueur —</option>
-        @for (player of data.players(); track player.id) {
-          <option [value]="player.id">
-            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
-          </option>
-        }
-      </select>
-    </section>
+    @if (data.selectedPlayer(); as player) {
+      <section class="card field">
+        <div class="row row--between">
+          <span class="badge badge--open">Joueur : {{ player.name }}</span>
+        </div>
+      </section>
+    }
 
     @if (!data.selectedPlayerId()) {
       <div class="alert alert--warn">

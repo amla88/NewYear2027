@@ -33,31 +33,25 @@
       }
     </header>
 
-    <section class="card field">
-      <label for="game-player-select" class="field__label">Joueur</label>
-      <select
-        id="game-player-select"
-        class="select"
-        [value]="data.selectedPlayerId()"
-        (change)="onPlayerChange($event)"
-      >
-        <option value="">— Choisir un joueur —</option>
-        @for (player of data.players(); track player.id) {
-          <option [value]="player.id">
-            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
-          </option>
+    @if (data.selectedPlayer(); as player) {
+      <section class="card field">
+        <div class="row row--between">
+          <span class="badge badge--open">Joueur : {{ player.name }}</span>
+        </div>
+        @if (g.mode === 'team' && data.selectedPlayerTeam(); as team) {
+          <span class="field__helper">
+            👥 Réponse partagée avec l'équipe
+            <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong> :
+            les points comptent pour tous ses membres.
+          </span>
+        } @else if (g.mode === 'individual' && data.selectedPlayerTeam(); as team) {
+          <span class="field__helper">
+            🧍 Réponse personnelle : vos points comptent pour vous et s'ajoutent à l'équipe
+            <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>.
+          </span>
         }
-      </select>
-      @if (g.game_type !== 'photo' && g.mode === 'team' && data.selectedPlayerTeam(); as team) {
-        <span class="field__helper">
-          👥 Réponse partagée avec l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong> : les points comptent pour tous ses membres.
-        </span>
-      } @else if (g.game_type !== 'photo' && g.mode === 'individual' && data.selectedPlayerTeam(); as team) {
-        <span class="field__helper">
-          🧍 Réponse personnelle : vos points comptent pour vous et s'ajoutent à l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>.
-        </span>
-      }
-    </section>
+      </section>
+    }
 
     @if (g.game_type === 'movie') {
       <app-movie-contest [game]="g" />
