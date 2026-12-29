@@ -1,0 +1,357 @@
+<div class="page page--wide">
+  <header class="row row--between row--wrap">
+    <div>
+      <h1 class="font-display page-title">Administration</h1>
+      <p class="small muted">Réponses, équipes, joueurs, modes de jeu et classements.</p>
+    </div>
+    @if (data.isAdminUnlocked()) {
+      <div class="row">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="refresh()" [disabled]="data.loading()">
+          ↻ Actualiser
+        </button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="data.lockAdmin()">
+          Verrouiller
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (!data.isAdminUnlocked()) {
+    <form class="card card--gold stack pin-card" (submit)="onPinSubmit($event)">
+      <h2>Accès organisateur</h2>
+      <p class="small muted">
+        Entrez le code PIN (par défaut <code>2027</code> dans <code>environment.ts</code>).
+      </p>
+      <div class="field">
+        <label for="admin-pin" class="field__label">Code PIN</label>
+        <input
+          id="admin-pin"
+          type="password"
+          inputmode="numeric"
+          class="input"
+          [value]="pinInput()"
+          (input)="onTextInput('pin', $event)"
+          placeholder="••••"
+          autocomplete="off"
+        />
+      </div>
+      @if (pinError(); as err) {
+        <div class="alert alert--danger">{{ err }}</div>
+      }
+      <button type="submit" class="btn btn--primary btn--block">Déverrouiller</button>
+    </form>
+  } @else {
+    <div class="stats-grid">
+      <div class="card stat">
+        <span class="stat__value">{{ data.players().length }}</span>
+        <span class="stat__label">Joueurs</span>
+      </div>
+      <div class="card stat">
+        <span class="stat__value">{{ data.teams().length }}</span>
+        <span class="stat__label">Équipes</span>
+      </div>
+      <div class="card stat">
+        <span class="stat__value">{{ data.games().length }}</span>
+        <span class="stat__label">Mini-jeux</span>
+      </div>
+      <div class="card stat">
+        <span class="stat__value">{{ data.submissions().length }}</span>
+        <span class="stat__label">Réponses</span>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'responses'" (click)="setTab('responses')">
+        Réponses
+      </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'leaderboard'" (click)="setTab('leaderboard')">
+        Classement
+      </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'games'" (click)="setTab('games')">
+        Jeux
+      </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'teams'" (click)="setTab('teams')">
+        Équipes
+      </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'players'" (click)="setTab('players')">
+        Joueurs
+      </button>
+    </nav>
+
+    @if (actionError(); as err) {
+      <div class="alert alert--danger">⚠️ {{ err }}</div>
+    }
+    @if (actionMessage(); as msg) {
+      <div class="alert alert--success">✅ {{ msg }}</div>
+    }
+
+    @switch (activeTab()) {
+      @case ('responses') {
+        <section class="card stack">
+          <div class="filters">
+            <select class="select" [value]="filterGameId()" (change)="onSelectChange('filterGame', $event)">
+              <option value="">Tous les mini-jeux</option>
+              @for (g of data.games(); track g.id) {
+                <option [value]="g.id">{{ g.emoji }} {{ g.title }}</option>
+              }
+            </select>
+            <select class="select" [value]="filterTeamId()" (change)="onSelectChange('filterTeam', $event)">
+              <option value="">Toutes les équipes</option>
+              @for (t of data.teams(); track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+            <select class="select" [value]="filterPlayerId()" (change)="onSelectChange('filterPlayer', $event)">
+              <option value="">Tous les joueurs</option>
+              @for (p of data.players(); track p.id) {
+                <option [value]="p.id">{{ p.name }}</option>
+              }
+            </select>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="data.exportSubmissionsCsv()" [disabled]="data.submissions().length === 0">
+              ⬇ CSV
+            </button>
+          </div>
+        </section>
+
+        <div class="stack">
+          @for (item of filteredSubmissions(); track item.sub.id) {
+            <article class="card submission-card">
+              <div class="row row--between row--wrap">
+                <div class="row row--wrap">
+                  @if (item.isTeamShared && item.team) {
+                    <span class="badge badge--gold">
+                      👥 Équipe {{ item.team.name }}
+                    </span>
+                    <span class="small muted">(par {{ item.player?.name || '?' }})</span>
+                  } @else {
+                    <span class="badge badge--gold">{{ item.player?.name || 'Joueur inconnu' }}</span>
+                    @if (item.team) {
+                      <span class="small muted">({{ item.team.name }})</span>
+                    }
+                  }
+                  <span class="small muted">· {{ item.game?.emoji }} {{ item.game?.title }}</span>
+                </div>
+                <span class="small muted">{{ item.sub.updated_at | date: 'HH:mm:ss' }}</span>
+              </div>
+
+              <p class="submission-question">{{ item.question?.label || 'Question supprimée' }}</p>
+              <p class="submission-answer">{{ item.sub.answer || '— (vide) —' }}</p>
+
+              <div class="row row--between row--wrap submission-meta">
+                @if (item.question?.correct_answer) {
+                  <span class="small muted">Attendu : <strong>{{ item.question?.correct_answer }}</strong></span>
+                } @else {
+                  <span class="small muted">
+                    @if (item.isTeamShared) {
+                      Points partagés à toute l'équipe ·
+                    }
+                    Max : {{ item.question?.points ?? 1 }} pt(s)
+                  </span>
+                }
+                <label class="score-box">
+                  <span class="small muted">Points</span>
+                  <input
+                    type="number"
+                    class="input score-input"
+                    [value]="item.sub.score ?? ''"
+                    (change)="onScoreChange(item.sub.id, $event)"
+                    placeholder="—"
+                  />
+                </label>
+              </div>
+            </article>
+          } @empty {
+            <div class="card muted small">Aucune réponse enregistrée pour ce filtre.</div>
+          }
+        </div>
+      }
+
+      @case ('leaderboard') {
+        <h2 class="section-title">Classement des joueurs</h2>
+        <p class="small muted">Inclut les points individuels + les points partagés de leur équipe.</p>
+        <div class="stack">
+          @for (row of data.playerLeaderboard(); track row.player.id; let i = $index) {
+            <div class="card row row--between row--wrap">
+              <div class="row">
+                <span class="rank">{{ i + 1 }}</span>
+                <div>
+                  <p class="lb-name">
+                    {{ row.player.name }}
+                    @if (row.team) {
+                      <span class="team-tag" [style.color]="row.team.color || 'var(--gold)'">
+                        · {{ row.team.name }}
+                      </span>
+                    }
+                  </p>
+                  <p class="small muted">
+                    {{ row.answeredCount }} réponse(s)
+                    @if (row.teamSharedScore > 0 || row.individualScore > 0) {
+                      · {{ row.teamSharedScore }} équipe / {{ row.individualScore }} solo
+                    }
+                  </p>
+                </div>
+              </div>
+              <span class="badge badge--gold lb-score">{{ row.totalScore }} pt{{ row.totalScore > 1 ? 's' : '' }}</span>
+            </div>
+          }
+        </div>
+
+        <h2 class="section-title">Classement des équipes</h2>
+        <div class="stack">
+          @for (row of data.teamLeaderboard(); track row.team.id; let i = $index) {
+            <div class="card row row--between row--wrap">
+              <div class="row">
+                <span class="rank">{{ i + 1 }}</span>
+                <div>
+                  <p class="lb-name" [style.color]="row.team.color || 'var(--text)'">
+                    {{ row.team.name }}
+                  </p>
+                  <p class="small muted">
+                    {{ row.memberCount }} joueur(s) · {{ row.answeredCount }} réponse(s)
+                  </p>
+                </div>
+              </div>
+              <span class="badge badge--gold lb-score">{{ row.totalScore }} pt{{ row.totalScore > 1 ? 's' : '' }}</span>
+            </div>
+          } @empty {
+            <div class="card muted small">Aucune équipe créée.</div>
+          }
+        </div>
+      }
+
+      @case ('games') {
+        <div class="stack">
+          @for (summary of data.gameSummaries(); track summary.game.id) {
+            <div class="card row row--between row--wrap">
+              <div>
+                <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
+                <p class="small muted">
+                  {{ summary.totalQuestions }} question(s) · {{ summary.totalSubmissions }} réponse(s) reçue(s)
+                </p>
+              </div>
+              <div class="row row--wrap">
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--sm"
+                  (click)="setGameMode(summary.game.id, summary.game.mode === 'team' ? 'individual' : 'team')"
+                >
+                  {{ summary.game.mode === 'team' ? '👥 Mode équipe' : '🧍 Mode solo' }}
+                </button>
+                @if (summary.game.is_open) {
+                  <button type="button" class="btn btn--danger btn--sm" (click)="toggleGame(summary.game.id, false)">
+                    Fermer
+                  </button>
+                } @else {
+                  <button type="button" class="btn btn--primary btn--sm" (click)="toggleGame(summary.game.id, true)">
+                    Ouvrir
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('teams') {
+        <form class="card stack" (submit)="onAddTeam($event)">
+          <h3>Créer une équipe</h3>
+          <div class="add-team-grid">
+            <input
+              type="text"
+              class="input"
+              [value]="newTeamName()"
+              (input)="onTextInput('teamName', $event)"
+              placeholder="Nom de l'équipe (ex : Étoiles)"
+              required
+            />
+            <div class="color-swatches" role="group" aria-label="Couleur d'équipe">
+              @for (c of teamColors; track c) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [class.is-selected]="newTeamColor() === c"
+                  [style.background]="c"
+                  (click)="newTeamColor.set(c)"
+                  [attr.aria-label]="'Couleur ' + c"
+                ></button>
+              }
+            </div>
+            <button type="submit" class="btn btn--primary">Créer</button>
+          </div>
+        </form>
+
+        <div class="stack">
+          @for (team of data.teams(); track team.id) {
+            <div class="card row row--between row--wrap">
+              <div>
+                <p class="lb-name row">
+                  <span class="team-dot" [style.background]="team.color || 'var(--gold)'"></span>
+                  {{ team.name }}
+                </p>
+                <p class="small muted">
+                  @if (data.getTeamMembers(team.id).length > 0) {
+                    {{ getTeamMemberNames(team.id) }}
+                  } @else {
+                    Aucun joueur assigné
+                  }
+                </p>
+              </div>
+              <button type="button" class="btn btn--danger btn--sm" (click)="onDeleteTeam(team.id, team.name)">
+                Supprimer
+              </button>
+            </div>
+          } @empty {
+            <div class="card muted small">Aucune équipe créée pour le moment.</div>
+          }
+        </div>
+      }
+
+      @case ('players') {
+        <form class="card stack" (submit)="onAddPlayer($event)">
+          <h3>Ajouter un joueur</h3>
+          <div class="add-player-grid">
+            <input
+              type="text"
+              class="input"
+              [value]="newPlayerName()"
+              (input)="onTextInput('playerName', $event)"
+              placeholder="Prénom ou pseudo"
+              required
+            />
+            <select class="select" [value]="newPlayerTeamId()" (change)="onSelectChange('newPlayerTeam', $event)">
+              <option value="">Solo (sans équipe)</option>
+              @for (team of data.teams(); track team.id) {
+                <option [value]="team.id">Équipe {{ team.name }}</option>
+              }
+            </select>
+            <button type="submit" class="btn btn--primary">Ajouter</button>
+          </div>
+        </form>
+
+        <div class="stack">
+          @for (player of data.players(); track player.id) {
+            <div class="card player-row">
+              <p class="lb-name">{{ player.name }}</p>
+              <div class="player-row__controls">
+                <select
+                  class="select select--compact"
+                  [value]="player.team_id || ''"
+                  (change)="onAssignPlayerTeam(player.id, $event)"
+                  [attr.aria-label]="'Équipe de ' + player.name"
+                >
+                  <option value="">Solo</option>
+                  @for (team of data.teams(); track team.id) {
+                    <option [value]="team.id">{{ team.name }}</option>
+                  }
+                </select>
+                <button type="button" class="btn btn--danger btn--sm" (click)="onDeletePlayer(player.id, player.name)">
+                  Suppr.
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

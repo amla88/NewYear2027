@@ -1,0 +1,57 @@
+name: Deploy to Ionos
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate production environment
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          APP_NAME: ${{ secrets.APP_NAME }}
+          PARTY_TARGET_DATE: ${{ secrets.PARTY_TARGET_DATE }}
+        run: node scripts/generate-env.mjs
+
+      - name: Build Angular production app
+        run: npm run build
+
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
+      # Déploiement SFTP (port 22) vers Ionos
+      # Inclut automatiquement les fichiers cachés comme .htaccess
+      - name: Deploy via SFTP (port 22) to Ionos
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+        run: |
+          REMOTE_DIR="${FTP_REMOTE_DIR:-/}"
+          lftp --env-password -u "$FTP_USERNAME" "sftp://$FTP_SERVER:22" <<EOF
+          set sftp:auto-confirm yes
+          set net:max-retries 3
+          set net:timeout 20
+          mirror -R --verbose --no-perms --exclude-glob .git* dist/new-year-2027/browser "$REMOTE_DIR"
+          bye
+          EOF

@@ -1,0 +1,97 @@
+<div class="page">
+  <header class="card card--gold hero">
+    <span class="badge badge--gold">✨ Soirée du Nouvel An</span>
+    <h1 class="font-display hero__title">{{ appName }}</h1>
+    <p class="hero__subtitle">
+      Choisissez votre équipe ou votre prénom, puis participez aux mini-jeux directement depuis votre téléphone.
+    </p>
+  </header>
+
+  @if (data.error(); as err) {
+    <div class="alert alert--danger">
+      <span>⚠️</span>
+      <span>Impossible de charger les données : {{ err }}</span>
+    </div>
+  }
+
+  <section class="card stack">
+    <div class="row row--between">
+      <h2 class="card-title">Qui joue ?</h2>
+      @if (data.selectedPlayer(); as player) {
+        <span class="badge badge--open">Connecté</span>
+      }
+    </div>
+
+    <div class="field">
+      <label for="player-select" class="field__helper">
+        Sélectionnez votre prénom dans la liste (mémorisé sur ce téléphone)
+      </label>
+      <select
+        id="player-select"
+        class="select"
+        [value]="data.selectedPlayerId()"
+        (change)="onPlayerChange($event)"
+      >
+        <option value="">— Choisir un joueur —</option>
+        @for (player of data.players(); track player.id) {
+          <option [value]="player.id">
+            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
+          </option>
+        }
+      </select>
+    </div>
+
+    @if (data.selectedPlayer(); as player) {
+      <p class="small muted">
+        Bienvenue <strong class="gold">{{ player.name }}</strong> !
+        @if (data.selectedPlayerTeam(); as team) {
+          Vous faites partie de l'équipe
+          <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>@if (data.selectedPlayerTeammates().length > 0) { (avec {{ teammateNames() }})}.
+          Les points d'équipe comptent pour tous ses joueurs.
+        } @else {
+          Vous jouez en solo pour le moment.
+        }
+      </p>
+    }
+  </section>
+
+  <h2 class="section-title">Mini-jeux ouverts</h2>
+
+  @if (data.loading() && data.games().length === 0) {
+    <div class="card muted small">Chargement des mini-jeux...</div>
+  } @else if (openGames().length === 0) {
+    <div class="card muted small">
+      Aucun mini-jeu n'est ouvert pour le moment. Revenez bientôt ou consultez le programme !
+    </div>
+  } @else {
+    <div class="stack">
+      @for (summary of openGames(); track summary.game.id) {
+        <a [routerLink]="['/jeux', summary.game.slug]" class="card game-link">
+          <div class="game-link__emoji" aria-hidden="true">{{ summary.game.emoji }}</div>
+          <div class="game-link__body">
+            <div class="row row--between">
+              <h3 class="game-link__title">{{ summary.game.title }}</h3>
+              <span class="badge badge--gold">
+                {{ summary.game.mode === 'team' ? 'Équipe' : 'Solo' }}
+              </span>
+            </div>
+            @if (summary.game.subtitle) {
+              <p class="small muted">{{ summary.game.subtitle }}</p>
+            }
+            @if (data.selectedPlayer()) {
+              <p class="game-link__progress">
+                {{ summary.answeredCount }} / {{ summary.totalQuestions }} réponse(s) enregistrée(s)
+              </p>
+            }
+          </div>
+          <span class="game-link__arrow" aria-hidden="true">›</span>
+        </a>
+      }
+    </div>
+  }
+
+  <div class="quick-actions">
+    <a routerLink="/jeux" class="btn btn--secondary">Tous les jeux</a>
+    <a routerLink="/infos" class="btn btn--primary">Programme & règles</a>
+  </div>
+</div>

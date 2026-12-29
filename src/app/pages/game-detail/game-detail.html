@@ -1,0 +1,170 @@
+<div class="page">
+  <a routerLink="/jeux" class="back-link">‹ Tous les mini-jeux</a>
+
+  @if (game(); as g) {
+    <header class="card card--gold stack">
+      <div class="row row--between">
+        <span class="detail-emoji" aria-hidden="true">{{ g.emoji }}</span>
+        <div class="row">
+          <span class="badge badge--gold">
+            {{ g.mode === 'team' ? 'En équipe' : 'Individuel' }}
+          </span>
+          @if (g.is_open) {
+            <span class="badge badge--open">Ouvert</span>
+          } @else {
+            <span class="badge badge--closed">Fermé</span>
+          }
+        </div>
+      </div>
+      <h1 class="font-display detail-title">{{ g.title }}</h1>
+      @for (line of descriptionParagraphs(); track $index) {
+        <p class="detail-desc">{{ line }}</p>
+      }
+    </header>
+
+    <section class="card field">
+      <label for="game-player-select" class="field__label">Joueur</label>
+      <select
+        id="game-player-select"
+        class="select"
+        [value]="data.selectedPlayerId()"
+        (change)="onPlayerChange($event)"
+      >
+        <option value="">— Choisir un joueur —</option>
+        @for (player of data.players(); track player.id) {
+          <option [value]="player.id">
+            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
+          </option>
+        }
+      </select>
+      @if (g.mode === 'team' && data.selectedPlayerTeam(); as team) {
+        <span class="field__helper">
+          👥 Réponse partagée avec l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong> : les points comptent pour tous ses membres.
+        </span>
+      } @else if (g.mode === 'individual' && data.selectedPlayerTeam(); as team) {
+        <span class="field__helper">
+          🧍 Réponse personnelle : vos points comptent pour vous et s'ajoutent à l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>.
+        </span>
+      }
+    </section>
+
+    @if (!g.is_open) {
+      <div class="alert alert--warn">
+        <span>🔒</span>
+        <span>Ce mini-jeu est fermé pour le moment. Vous pourrez répondre dès que l'organisateur l'ouvrira.</span>
+      </div>
+    }
+
+    <form class="stack" (submit)="onSubmit($event)">
+      @for (q of questions(); track q.id; let i = $index) {
+        <div class="card field">
+          <div class="row row--between">
+            <label [attr.for]="'q-' + q.id" class="field__label">
+              {{ i + 1 }}. {{ q.label }}
+              @if (q.required) {
+                <span class="required">*</span>
+              }
+            </label>
+            <span class="badge badge--gold">{{ q.points }} pt{{ q.points > 1 ? 's' : '' }}</span>
+          </div>
+
+          @if (q.helper_text) {
+            <span class="field__helper">{{ q.helper_text }}</span>
+          }
+
+          @switch (q.field_type) {
+            @case ('long_text') {
+              <textarea
+                [id]="'q-' + q.id"
+                class="textarea"
+                [value]="answers()[q.id] || ''"
+                [disabled]="!g.is_open || saving()"
+                (input)="onInput(q.id, $event)"
+                placeholder="Écrivez votre réponse..."
+              ></textarea>
+            }
+            @case ('number') {
+              <input
+                [id]="'q-' + q.id"
+                type="number"
+                inputmode="numeric"
+                class="input"
+                [value]="answers()[q.id] || ''"
+                [disabled]="!g.is_open || saving()"
+                (input)="onInput(q.id, $event)"
+                placeholder="Ex : 12"
+              />
+            }
+            @case ('choice') {
+              <div class="choices">
+                @for (opt of q.options || []; track opt) {
+                  <button
+                    type="button"
+                    class="choice-pill"
+                    [class.is-selected]="answers()[q.id] === opt"
+                    [disabled]="!g.is_open || saving()"
+                    (click)="setAnswer(q.id, opt)"
+                  >
+                    {{ opt }}
+                  </button>
+                }
+              </div>
+            }
+            @default {
+              <input
+                [id]="'q-' + q.id"
+                type="text"
+                class="input"
+                [value]="answers()[q.id] || ''"
+                [disabled]="!g.is_open || saving()"
+                (input)="onInput(q.id, $event)"
+                placeholder="Votre réponse..."
+              />
+            }
+          }
+        </div>
+      } @empty {
+        <div class="card muted small">Aucune question n'est encore configurée pour ce jeu.</div>
+      }
+
+      @if (saveError(); as err) {
+        <div class="alert alert--danger">
+          <span>⚠️</span>
+          <span>{{ err }}</span>
+        </div>
+      }
+
+      @if (saveMessage(); as msg) {
+        <div class="alert alert--success">
+          <span>✅</span>
+          <span>{{ msg }}</span>
+        </div>
+      }
+
+      @if (questions().length > 0) {
+        <button
+          type="submit"
+          class="btn btn--primary btn--block"
+          [disabled]="!g.is_open || !data.selectedPlayerId() || saving()"
+        >
+          @if (saving()) {
+            Enregistrement...
+          } @else {
+            Enregistrer mes réponses
+          }
+        </button>
+        <p class="small muted hint">
+          Vous pourrez revenir modifier vos réponses tant que le jeu reste ouvert.
+        </p>
+      }
+    </form>
+  } @else if (data.loading()) {
+    <div class="card muted small">Chargement du mini-jeu...</div>
+  } @else {
+    <div class="card stack">
+      <h2>Mini-jeu introuvable</h2>
+      <p class="small muted">Ce jeu n'existe pas ou a été retiré.</p>
+      <a routerLink="/jeux" class="btn btn--secondary">Retour aux jeux</a>
+    </div>
+  }
+</div>

@@ -1,0 +1,63 @@
+<div class="page">
+  <header class="row row--between">
+    <div>
+      <h1 class="font-display page-title">Mini-jeux</h1>
+      <p class="small muted">Appuyez sur un jeu pour voir les règles et répondre.</p>
+    </div>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="refresh()" [disabled]="data.loading()">
+      ↻ Actualiser
+    </button>
+  </header>
+
+  @if (!data.selectedPlayer()) {
+    <div class="alert alert--warn">
+      <span>💡</span>
+      <span>Pensez à choisir votre joueur / équipe sur l'accueil ou dans le jeu pour enregistrer vos réponses.</span>
+    </div>
+  }
+
+  <div class="stack">
+    @for (summary of data.gameSummaries(); track summary.game.id) {
+      <a [routerLink]="['/jeux', summary.game.slug]" class="card game-card" [class.is-closed]="!summary.game.is_open">
+        <div class="row row--between">
+          <div class="row">
+            <span class="game-card__emoji" aria-hidden="true">{{ summary.game.emoji }}</span>
+            <div>
+              <h2 class="game-card__title">{{ summary.game.title }}</h2>
+              @if (summary.game.subtitle) {
+                <p class="small muted">{{ summary.game.subtitle }}</p>
+              }
+            </div>
+          </div>
+          @if (summary.game.is_open) {
+            <span class="badge badge--open">Ouvert</span>
+          } @else {
+            <span class="badge badge--closed">Fermé</span>
+          }
+        </div>
+
+        <p class="small game-card__desc">{{ firstLine(summary.game.description) }}</p>
+
+        <div class="row row--between game-card__footer">
+          <div class="row">
+            <span class="badge badge--gold">
+              {{ summary.game.mode === 'team' ? 'En équipe' : 'Individuel' }}
+            </span>
+            <span class="small muted">
+              {{ summary.totalQuestions }} question(s)
+            </span>
+          </div>
+          @if (data.selectedPlayer()) {
+            <span class="game-card__status">
+              {{ summary.answeredCount }}/{{ summary.totalQuestions }} complété
+            </span>
+          } @else {
+            <span class="game-card__status">Voir le jeu ›</span>
+          }
+        </div>
+      </a>
+    } @empty {
+      <div class="card muted small">Aucun mini-jeu configuré pour le moment.</div>
+    }
+  </div>
+</div>

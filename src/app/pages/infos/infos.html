@@ -1,0 +1,45 @@
+<div class="page">
+  <h1 class="font-display page-title">Infos & Programme</h1>
+
+  <section class="card card--gold countdown-card">
+    @if (countdown().done) {
+      <p class="font-display countdown-done">Bonne année 2027 ! 🥂✨</p>
+    } @else {
+      <span class="small muted">Avant 2027</span>
+      <div class="countdown-grid">
+        <div class="countdown-cell">
+          <strong>{{ countdown().days }}</strong>
+          <span>j</span>
+        </div>
+        <div class="countdown-cell">
+          <strong>{{ countdown().hours.toString().padStart(2, '0') }}</strong>
+          <span>h</span>
+        </div>
+        <div class="countdown-cell">
+          <strong>{{ countdown().minutes.toString().padStart(2, '0') }}</strong>
+          <span>min</span>
+        </div>
+        <div class="countdown-cell">
+          <strong>{{ countdown().seconds.toString().padStart(2, '0') }}</strong>
+          <span>s</span>
+        </div>
+      </div>
+    }
+  </section>
+
+  @for (page of data.infoPages(); track page.id) {
+    <section class="card stack">
+      <div class="row">
+        <span class="info-emoji" aria-hidden="true">{{ page.emoji }}</span>
+        <h2 class="info-title">{{ page.title }}</h2>
+      </div>
+      <div class="info-lines">
+        @for (line of splitLines(page.content); track $index) {
+          <p class="info-line">{{ line }}</p>
+        }
+      </div>
+    </section>
+  } @empty {
+    <div class="card muted small">Aucune page d'information configurée.</div>
+  }
+</div>

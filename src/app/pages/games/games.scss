@@ -1,0 +1,52 @@
+.page-title {
+  font-size: 30px;
+  color: var(--gold-strong);
+}
+
+.game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+
+  &:active {
+    transform: scale(0.99);
+    border-color: var(--border);
+  }
+
+  &.is-closed {
+    opacity: 0.78;
+  }
+}
+
+.game-card__emoji {
+  font-size: 26px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--gold-soft);
+  flex-shrink: 0;
+}
+
+.game-card__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.game-card__desc {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.game-card__footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.game-card__status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+}
