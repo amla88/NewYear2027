@@ -854,7 +854,8 @@ export class PartyDataService {
     const now = new Date().toISOString();
 
     if (this.isDemoMode || !this.supabase) {
-      const dataUrl = await this.readFileAsDataUrl(file);
+      const compressed = await this.compressImage(file);
+      const dataUrl = await this.readFileAsDataUrl(compressed);
       const store = this.readDemoStore();
       const id = crypto.randomUUID();
       const poster: MoviePoster = {
@@ -874,10 +875,11 @@ export class PartyDataService {
     }
 
     // 1. Upload physique sur l'hébergement Ionos via PHP
+    const compressed = await this.compressImage(file);
     const formData = new FormData();
     formData.append('game_id', gameId);
     formData.append('player_id', 'admin');
-    formData.append('photo', file, file.name || 'poster.jpg');
+    formData.append('photo', compressed, 'poster.jpg');
 
     const response = await fetch('api/photo.php', {
       method: 'POST',
@@ -904,6 +906,7 @@ export class PartyDataService {
         official_title: cleanTitle,
         points,
         sort_order: this.moviePosters().length + 1,
+        created_at: now,
       })
       .select()
       .single();
@@ -1232,7 +1235,7 @@ export class PartyDataService {
     }
   }
 
-  private readFileAsDataUrl(file: File): Promise<string> {
+  private readFileAsDataUrl(file: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
