@@ -3,7 +3,7 @@
     <header class="user-bar">
       <span class="user-bar__avatar" aria-hidden="true">👤</span>
       <div class="user-bar__info">
-        <span class="user-bar__name">{{ player.name }}</span>
+        <span class="user-bar__name">{{ player.name }}@if (data.selectedPlayerTeam(); as team) { — {{ team.name }}}</span>
         <span class="user-bar__subtitle">Connecté</span>
       </div>
       <button type="button" class="btn btn--secondary btn--sm" (click)="onLogout()">

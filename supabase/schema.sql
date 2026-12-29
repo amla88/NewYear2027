@@ -259,25 +259,6 @@ create policy "anon_all_info_pages" on public.info_pages for all to anon using (
 -- ============================================================
 -- Données de démonstration (à modifier selon vos invités & jeux)
 -- ============================================================
-insert into public.teams (name, color, sort_order) values
-  ('Champagne', '#e8c670', 1),
-  ('Paillettes', '#a78bfa', 2),
-  ('Confettis', '#38bdf8', 3)
-on conflict (name) do nothing;
-
-insert into public.players (name, team_id, sort_order)
-select v.name, t.id, v.sort_order
-from (values
-  ('Alice', 'Champagne', 1),
-  ('Lucas', 'Champagne', 2),
-  ('Chloé', 'Paillettes', 3),
-  ('Thomas', 'Paillettes', 4),
-  ('Manon', 'Confettis', 5),
-  ('Julien', null, 6)
-) as v(name, team_name, sort_order)
-left join public.teams t on t.name = v.team_name
-on conflict (name) do nothing;
-
 insert into public.info_pages (slug, title, emoji, content, sort_order) values
   (
     'programme',
@@ -409,22 +390,3 @@ L'organisateur valide chaque proposition après cloture du jeu.$$,
   5
 )
 on conflict (slug) do nothing;
-
--- Exemple d'affiches (à remplacer par de vraies affiches uploadées par l'admin)
-insert into public.movie_posters (game_id, image_url, year, official_title, points, sort_order)
-select g.id, v.image_url, v.year, v.official_title, v.points, v.sort_order
-from public.games g
-cross join (values
-  ('/assets/movies/poster1.jpg', 2026, $$Toy Story 5$$, 1, 1),
-  ('/assets/movies/poster2.jpg', 2026, $$Le diable s'habille en Prada 2$$, 1, 2),
-  ('/assets/movies/poster3.jpg', 2026, $$Dune : Troisième partie$$, 1, 3),
-  ('/assets/movies/poster4.jpg', 2026, $$Super Mario Galaxy$$, 1, 4),
-  ('/assets/movies/poster5.jpg', 2026, $$Avengers: Doomsday$$, 1, 5),
-  ('/assets/movies/poster6.jpg', 2026, $$Michael$$, 1, 6),  
-  ('/assets/movies/poster7.jpg', 2026, $$The Mandalorian and Grogu$$, 1, 7),
-  ('/assets/movies/poster8.jpg', 2027, $$Shrek 5$$, 1, 8),
-  ('/assets/movies/poster9.jpg', 2027, $$The Legend of Zelda$$, 1, 9),
-  ('/assets/movies/poster10.jpg', 2027, $$Scream 7$$, 1, 10)
-) as v(image_url, year, official_title, points, sort_order)
-where g.slug = 'affiche-cinema'
-  and not exists (select 1 from public.movie_posters existing where existing.game_id = g.id);

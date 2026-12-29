@@ -22,14 +22,6 @@
       }
     </header>
 
-    @if (data.selectedPlayer(); as player) {
-      <section class="card field">
-        <div class="row row--between">
-          <span class="badge badge--open">Joueur : {{ player.name }}</span>
-        </div>
-      </section>
-    }
-
     @if (!data.selectedPlayerId()) {
       <div class="alert alert--warn">
         <span>👤</span>

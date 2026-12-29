@@ -21,7 +21,6 @@
         <span class="badge badge--open">Connecté</span>
       </div>
       <p class="small muted">
-        Bienvenue <strong class="gold">{{ player.name }}</strong> !
         @if (data.selectedPlayerTeam(); as team) {
           Vous faites partie de l'équipe
           <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>@if (data.selectedPlayerTeammates().length > 0) { (avec {{ teammateNames() }})}.

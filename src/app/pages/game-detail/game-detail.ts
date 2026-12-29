@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -12,9 +12,11 @@ import { MovieContest } from './movie-contest/movie-contest';
   templateUrl: './game-detail.html',
   styleUrl: './game-detail.scss',
 })
-export class GameDetail {
+export class GameDetail implements OnDestroy {
   protected readonly data = inject(PartyDataService);
   private readonly route = inject(ActivatedRoute);
+
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   private readonly slug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug') ?? '')),
@@ -47,6 +49,11 @@ export class GameDetail {
       const playerId = this.data.selectedPlayerId();
       const qs = this.questions();
 
+      // Ne pas écraser pendant la saisie
+      const active = document.activeElement;
+      const isTyping = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+      if (isTyping) return;
+
       const next: Record<string, string> = {};
       for (const q of qs) {
         const existing =
@@ -57,6 +64,21 @@ export class GameDetail {
       this.saveMessage.set(null);
       this.saveError.set(null);
     });
+
+    // Polling toutes les 3s en mode équipe pour synchroniser les coéquipiers
+    this.pollTimer = setInterval(() => {
+      const g = this.game();
+      if (g?.mode === 'team') {
+        this.data.loadAll();
+      }
+    }, 3000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
   }
 
   getTeamName(teamId: string | null): string | null {

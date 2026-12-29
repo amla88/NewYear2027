@@ -34,11 +34,7 @@
     </header>
 
     @if (data.selectedPlayer(); as player) {
-      <section class="card field">
-        <div class="row row--between">
-          <span class="badge badge--open">Joueur : {{ player.name }}</span>
-        </div>
-        @if (g.mode === 'team' && data.selectedPlayerTeam(); as team) {
+      @if (g.mode === 'team' && data.selectedPlayerTeam(); as team) {
           <span class="field__helper">
             👥 Réponse partagée avec l'équipe
             <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong> :
@@ -50,7 +46,6 @@
             <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>.
           </span>
         }
-      </section>
     }
 
     @if (g.game_type === 'movie') {

@@ -1,0 +1,77 @@
+<div class="page page--wide">
+  <header class="row row--between row--wrap">
+    <div>
+      <a routerLink="/admin" class="back-link">‹ Retour Administration</a>
+      @if (game(); as g) {
+        <h1 class="font-display page-title">{{ g.emoji }} {{ g.title }}</h1>
+        <p class="small muted">{{ g.subtitle }}</p>
+      }
+    </div>
+    <button type="button" class="btn btn--secondary" (click)="goBack()">
+      Retour liste jeux
+    </button>
+  </header>
+
+  @if (!game()) {
+    <div class="card muted small">Jeu introuvable.</div>
+  } @else {
+    <section class="card stack">
+      <h3>Phase du jeu</h3>
+      <p class="small muted">
+        Détermine ce que les joueurs peuvent faire sur ce mini-jeu.
+      </p>
+      <div class="row row--between row--wrap">
+        @for (phase of phaseOptions; track phase) {
+          <button
+            type="button"
+            class="phase-btn"
+            [class.is-active]="game()?.phase === phase"
+            (click)="setPhase(phase)"
+          >
+            {{ phaseLabels[phase] }}
+          </button>
+        }
+      </div>
+      <p class="small muted">
+        @if (game()?.phase === 'open') {
+          Les joueurs peuvent soumettre leurs réponses.
+        } @else if (game()?.phase === 'voting') {
+          Phase de vote (concours photo).
+        } @else {
+          Jeu clôturé, résultats visibles.
+        }
+      </p>
+    </section>
+
+    <section class="card stack">
+      <h3>Mode de jeu</h3>
+      <p class="small muted">
+        Individuel : chaque joueur répond pour lui-même.<br />
+        En équipe : les points sont partagés entre les membres de l'équipe.
+      </p>
+      <div class="row row--between row--wrap">
+        @for (mode of modeOptions; track mode) {
+          <button
+            type="button"
+            class="mode-btn"
+            [class.is-active]="game()?.mode === mode"
+            (click)="setMode(mode)"
+          >
+            {{ modeLabels[mode] }}
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="card stack">
+      <h3>Questions</h3>
+      <p class="small muted">
+        @if (game()?.game_type === 'form') {
+          Configurez les questions dans l'onglet <strong>Réponses</strong> de l'administration.
+        } @else {
+          Ce type de jeu ne possède pas de questions configurables.
+        }
+      </p>
+    </section>
+  }
+</div>

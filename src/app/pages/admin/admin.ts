@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { GameMode, GamePhase } from '../../core/models';
 import { PartyDataService } from '../../core/party-data.service';
 
-type AdminTab = 'responses' | 'leaderboard' | 'games' | 'teams' | 'players';
+type AdminTab = 'responses' | 'leaderboard' | 'games' | 'teams' | 'players' | 'parametre';
 
 @Component({
   selector: 'app-admin',

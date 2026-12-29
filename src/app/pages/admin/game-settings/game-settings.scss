@@ -1,0 +1,33 @@
+.page--wide {
+  max-width: 700px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+  padding: 4px 0;
+  width: fit-content;
+}
+
+.phase-btn,
+.mode-btn {
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.is-active {
+    background: var(--gold-soft);
+    color: var(--gold-strong);
+    border-color: var(--gold);
+  }
+}

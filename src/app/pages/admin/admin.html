@@ -76,6 +76,9 @@
       <button type="button" class="tab" [class.is-active]="activeTab() === 'players'" (click)="setTab('players')">
         Joueurs
       </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'parametre'" (click)="setTab('parametre')">
+        Paramètre
+      </button>
     </nav>
 
     @if (actionError(); as err) {
@@ -436,6 +439,24 @@
             </div>
           }
         </div>
+        }
+        @case ('parametre') {
+          <div class="games-list">
+            @for (game of data.games(); track game.id) {
+              <div class="card game-settings-row">
+                <span class="game-emoji">{{ game.emoji }}</span>
+                <div class="game-info">
+                  <strong>{{ game.title }}</strong>
+                  <span class="small muted">{{ game.subtitle }}</span>
+                </div>
+                <a [routerLink]="['/admin/game-settings', game.slug]" class="btn btn--secondary btn--sm">
+                  ⚙️ Paramètres
+                </a>
+              </div>
+            } @empty {
+              <div class="card muted small">Aucun jeu disponible.</div>
+            }
+          </div>
         }
 
     }
