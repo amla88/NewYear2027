@@ -415,9 +415,16 @@ insert into public.movie_posters (game_id, image_url, year, official_title, poin
 select g.id, v.image_url, v.year, v.official_title, v.points, v.sort_order
 from public.games g
 cross join (values
-  ('/assets/movies/poster-1.jpg', 2026, $$Le Seigneur des Anneaux : La Communauté de l'Anneau$$, 1, 1),
-  ('/assets/movies/poster-2.jpg', 2027, $$Avatar : La Voie de l'Eau$$, 1, 2),
-  ('/assets/movies/poster-3.jpg', 2026, 'Oppenheimer', 1, 3)
+  ('/assets/movies/poster1.jpg', 2026, $$Toy Story 5$$, 1, 1),
+  ('/assets/movies/poster2.jpg', 2026, $$Le diable s'habille en Prada 2$$, 1, 2),
+  ('/assets/movies/poster3.jpg', 2026, $$Dune : Troisième partie$$, 1, 3),
+  ('/assets/movies/poster4.jpg', 2026, $$Super Mario Galaxy$$, 1, 4),
+  ('/assets/movies/poster5.jpg', 2026, $$Avengers: Doomsday$$, 1, 5),
+  ('/assets/movies/poster6.jpg', 2026, $$Michael$$, 1, 6),  
+  ('/assets/movies/poster7.jpg', 2026, $$The Mandalorian and Grogu$$, 1, 7),
+  ('/assets/movies/poster8.jpg', 2027, $$Shrek 5$$, 1, 8),
+  ('/assets/movies/poster9.jpg', 2027, $$The Legend of Zelda$$, 1, 9),
+  ('/assets/movies/poster10.jpg', 2027, $$Scream 7$$, 1, 10)
 ) as v(image_url, year, official_title, points, sort_order)
 where g.slug = 'affiche-cinema'
   and not exists (select 1 from public.movie_posters existing where existing.game_id = g.id);
