@@ -59,7 +59,9 @@
       }
     </section>
 
-    @if (g.game_type === 'photo') {
+    @if (g.game_type === 'movie') {
+      <app-movie-contest [game]="g" />
+    } @else if (g.game_type === 'photo') {
       <app-photo-contest [game]="g" />
     } @else {
       @if (!g.is_open) {

@@ -76,6 +76,9 @@
       <button type="button" class="tab" [class.is-active]="activeTab() === 'players'" (click)="setTab('players')">
         Joueurs
       </button>
+      <button type="button" class="tab" [class.is-active]="activeTab() === 'movies'" (click)="setTab('movies')">
+        Affiches cinéma
+      </button>
     </nav>
 
     @if (actionError(); as err) {
@@ -127,10 +130,9 @@
                     <span class="badge badge--gold">{{ item.player?.name || 'Joueur inconnu' }}</span>
                     @if (item.team) {
                       <span class="small muted">({{ item.team.name }})</span>
-                    }
-                  }
-                  <span class="small muted">· {{ item.game?.emoji }} {{ item.game?.title }}</span>
-                </div>
+    }
+  }
+</div>
                 <span class="small muted">{{ item.sub.updated_at | date: 'HH:mm:ss' }}</span>
               </div>
 
@@ -241,9 +243,9 @@
                     }
                     @default {
                       <span class="badge badge--closed">Terminé</span>
-                    }
-                  }
-                </div>
+    }
+  }
+</div>
 
                 <div class="phase-switch" role="group" [attr.aria-label]="'Phase de ' + summary.game.title">
                   <button
@@ -429,7 +431,194 @@
             </div>
           }
         </div>
+        }
+
+      @case ('movies') {
+        @if (movieGame(); as g) {
+          <section class="card stack">
+            <div class="row row--between row--wrap">
+              <div>
+                <h3 class="lb-name">{{ g.emoji }} {{ g.title }}</h3>
+                <p class="small muted">
+                  @if (g.is_open) {
+                    Dépôts d'affiches ouverts · les joueurs peuvent proposer un titre pour chaque affiche.
+                  } @else {
+                    Jeu clôturé · validation des propositions en cours.
+                  }
+                </p>
+              </div>
+              @if (g.is_open) {
+                <button
+                  type="button"
+                  class="btn btn--primary"
+                  (click)="setPhase(g.id, 'closed')"
+                  [disabled]="data.loading()"
+                >
+                  Clôturer le jeu
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="btn btn--secondary"
+                  (click)="setPhase(g.id, 'open')"
+                  [disabled]="data.loading()"
+                >
+                  Réouvrir le jeu
+                </button>
+              }
+            </div>
+          </section>
+
+          <section class="card stack">
+            <h3>Ajouter une affiche</h3>
+            <form class="add-movie-poster" (submit)="onUploadMoviePoster($event)">
+              <div class="row row--between row--wrap">
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="input"
+                  (change)="onMoviePosterFileSelected($event)"
+                  required
+                />
+                <select
+                  class="select"
+                  [value]="moviePosterYear()"
+                  (change)="onMoviePosterYearChange($event)"
+                >
+                  <option value="2026">2026</option>
+                  <option value="2027">2027</option>
+                </select>
+                <input
+                  type="text"
+                  class="input"
+                  [value]="moviePosterTitle()"
+                  (input)="onMoviePosterTitleInput($event)"
+                  placeholder="Titre officiel du film"
+                  required
+                />
+                <input
+                  type="number"
+                  class="input select--compact"
+                  [value]="moviePosterPoints()"
+                  (input)="onMoviePosterPointsInput($event)"
+                  placeholder="Pts"
+                  min="0"
+                  max="10"
+                />
+                <button type="submit" class="btn btn--primary" [disabled]="data.loading()">
+                  Ajouter
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card stack">
+            <h3>Affiches existantes</h3>
+            <div class="stack">
+              @for (poster of data.moviePosters(); track poster.id) {
+                <div class="card row row--between row--wrap movie-admin-row">
+                  <div>
+                    <img [src]="poster.image_url" [alt]="poster.official_title" class="movie-admin-thumb" />
+                    <span class="movie-year-badge">{{ poster.year }}</span>
+                    <p class="lb-name">{{ poster.official_title }}</p>
+                    <p class="small muted">{{ poster.points }} pt</p>
+                  </div>
+                  <div class="row row--wrap">
+                    <input
+                      type="text"
+                      class="input select--compact"
+                      [value]="poster.official_title"
+                      (input)="onEditPosterTitle(poster.id, $event)"
+                      placeholder="Titre"
+                    />
+                    <select
+                      class="select select--compact"
+                      [value]="poster.year"
+                      (change)="onEditPosterYear(poster.id, $event)"
+                    >
+                      <option value="2026">2026</option>
+                      <option value="2027">2027</option>
+                    </select>
+                    <input
+                      type="number"
+                      class="input select--compact"
+                      [value]="poster.points"
+                      (input)="onEditPosterPoints(poster.id, $event)"
+                      placeholder="Pts"
+                      min="0"
+                      max="10"
+                    />
+                    <button type="button" class="btn btn--danger btn--sm" (click)="onDeleteMoviePoster(poster.id, poster.official_title)">
+                      Suppr.
+                    </button>
+                  </div>
+                </div>
+              } @empty {
+                <div class="card muted small">Aucune affiche configurée.</div>
+              }
+            </div>
+          </section>
+
+          <section class="card stack">
+            <h3>Validation des propositions</h3>
+            <p class="small muted">
+              Validez chaque proposition. Une proposition est automatiquement correcte si elle correspond au titre officiel.
+            </p>
+            <div class="stack">
+              @for (review of data.movieGuessesForReview(); track review.poster.id) {
+                <article class="card stack movie-review-card">
+                  <div class="row row--between row--wrap">
+                    <div>
+                      <img [src]="review.poster.image_url" [alt]="review.poster.official_title" class="movie-review-thumb" />
+                      <p class="lb-name">{{ review.poster.official_title }} ({{ review.poster.year }})</p>
+                    </div>
+                  </div>
+                  <div class="stack">
+                    @for (guess of review.guesses; track guess.id) {
+                      <div class="card row row--between row--wrap movie-guess-row">
+                        <div>
+                          <p class="lb-name">{{ guess.player?.name || 'Joueur inconnu' }}</p>
+                          <p class="small muted">{{ guess.proposal || '—' }} {{ guess.team ? ('· ' + (guess.team?.name || '')) : '' }}</p>
+                        </div>
+                        <div class="row row--wrap">
+                          <button
+                            type="button"
+                            class="btn btn--primary btn--sm"
+                            [class.is-active]="guess.is_correct === true"
+                            [disabled]="guess.is_correct === true"
+                            (click)="onValidateMovieGuess(guess.id, true, review.poster.points)"
+                          >
+                            ✅ Correct
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn--danger btn--sm"
+                            [class.is-active]="guess.is_correct === false"
+                            [disabled]="guess.is_correct === false"
+                            (click)="onValidateMovieGuess(guess.id, false, null)"
+                          >
+                            ❌ Incorrect
+                          </button>
+                          <span class="small muted">
+                            {{ guessStatus({ ...guess, posterPoints: review.poster.points }) }}
+                          </span>
+                        </div>
+                      </div>
+                    } @empty {
+                      <div class="card muted small">Aucune proposition pour cette affiche.</div>
+                    }
+                  </div>
+                </article>
+              } @empty {
+                <div class="card muted small">Aucune proposition enregistrée.</div>
+              }
+            </div>
+          </section>
+        } @else {
+          <div class="card muted small">Jeu Affiche Cinéma non configuré.</div>
+        }
       }
+
     }
   }
 </div>

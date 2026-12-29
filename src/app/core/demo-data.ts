@@ -1,4 +1,15 @@
-import { Game, GameQuestion, InfoPage, PhotoEntry, PhotoVote, Player, Submission, Team } from './models';
+import {
+  Game,
+  GameQuestion,
+  InfoPage,
+  MovieGuess,
+  MoviePoster,
+  PhotoEntry,
+  PhotoVote,
+  Player,
+  Submission,
+  Team,
+} from './models';
 
 export interface DemoStore {
   teams: Team[];
@@ -8,6 +19,8 @@ export interface DemoStore {
   submissions: Submission[];
   photoEntries: PhotoEntry[];
   photoVotes: PhotoVote[];
+  moviePosters: MoviePoster[];
+  movieGuesses: MovieGuess[];
   infoPages: InfoPage[];
 }
 
@@ -82,6 +95,20 @@ export function createInitialDemoStore(): DemoStore {
         phase: 'open',
         is_open: true,
         sort_order: 4,
+      },
+      {
+        id: 'g-5',
+        slug: 'affiche-cinema',
+        title: 'Affiche Cinéma',
+        subtitle: 'Deviner le titre du film · Année 2026 ou 2027',
+        emoji: '🎬',
+        description:
+          "Une affiche de film modifiée s'affiche avec l'année de sortie.\nProposez le titre du film.\nL'organisateur valide chaque proposition après cloture du jeu.",
+        mode: 'individual',
+        game_type: 'movie',
+        phase: 'open',
+        is_open: true,
+        sort_order: 5,
       },
     ],
     questions: [
@@ -173,6 +200,8 @@ export function createInitialDemoStore(): DemoStore {
     submissions: [],
     photoEntries: [],
     photoVotes: [],
+    moviePosters: [],
+    movieGuesses: [],
     infoPages: [
       {
         id: 'i-1',

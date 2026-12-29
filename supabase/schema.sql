@@ -40,7 +40,7 @@ create table if not exists public.games (
   emoji text not null default '🎉',
   description text not null default '',
   mode text not null default 'individual' check (mode in ('individual', 'team')),
-  game_type text not null default 'form' check (game_type in ('form', 'photo')),
+  game_type text not null default 'form' check (game_type in ('form', 'photo', 'movie')),
   phase text not null default 'open' check (phase in ('open', 'voting', 'closed')),
   is_open boolean not null default true,
   sort_order int not null default 0,
@@ -113,6 +113,45 @@ $$ language plpgsql;
 drop trigger if exists trg_submissions_updated_at on public.submissions;
 create trigger trg_submissions_updated_at
   before update on public.submissions
+  for each row execute function public.set_updated_at();
+
+-- 8. Affiches cinéma (jeu : deviner le titre d'un film à partir d'une affiche modifiée)
+--    Chaque affiche a une année (2026 ou 2027) et un titre officiel.
+--    Les joueurs proposent un titre. L'organisateur valide après cloture.
+create table if not exists public.movie_posters (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references public.games(id) on delete cascade,
+  image_url text not null,
+  year int not null check (year in (2026, 2027)),
+  official_title text not null,
+  points int not null default 1,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- 9. Devinettes des joueurs (une proposition par joueur et par affiche)
+create table if not exists public.movie_guesses (
+  id uuid primary key default gen_random_uuid(),
+  poster_id uuid not null references public.movie_posters(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  team_id uuid references public.teams(id) on delete set null,
+  participant_key text not null,
+  proposal text not null default '',
+  is_correct boolean,
+  points int,
+  updated_at timestamptz not null default now(),
+  unique (poster_id, participant_key)
+);
+
+-- Index utiles
+create index if not exists idx_movie_posters_game on public.movie_posters(game_id, sort_order);
+create index if not exists idx_movie_guesses_poster on public.movie_guesses(poster_id);
+create index if not exists idx_movie_guesses_player on public.movie_guesses(player_id);
+
+-- Trigger updated_at automatique sur movie_guesses
+drop trigger if exists trg_movie_guesses_updated_at on public.movie_guesses;
+create trigger trg_movie_guesses_updated_at
+  before update on public.movie_guesses
   for each row execute function public.set_updated_at();
 
 -- 8. Concours photo (1 photo max par joueur et par jeu, stockée sur Ionos)
@@ -192,6 +231,12 @@ create policy "anon_all_photo_entries" on public.photo_entries for all to anon u
 
 drop policy if exists "anon_all_photo_votes" on public.photo_votes;
 create policy "anon_all_photo_votes" on public.photo_votes for all to anon using (true) with check (true);
+
+drop policy if exists "anon_all_movie_posters" on public.movie_posters;
+create policy "anon_all_movie_posters" on public.movie_posters for all to anon using (true) with check (true);
+
+drop policy if exists "anon_all_movie_guesses" on public.movie_guesses;
+create policy "anon_all_movie_guesses" on public.movie_guesses for all to anon using (true) with check (true);
 
 drop policy if exists "anon_all_teams" on public.teams;
 create policy "anon_all_teams" on public.teams for all to anon using (true) with check (true);
@@ -326,6 +371,8 @@ where g.slug = 'prono-solo'
 -- Migration douce si la table games existait avant le concours photo
 alter table public.games add column if not exists game_type text not null default 'form';
 alter table public.games add column if not exists phase text not null default 'open';
+alter table public.games drop constraint if exists games_game_type_check;
+alter table public.games add constraint games_game_type_check check (game_type in ('form', 'photo', 'movie'));
 
 -- Jeu 4 : Concours photo (1 photo par joueur, vote après clôture des dépôts)
 insert into public.games (slug, title, subtitle, emoji, description, mode, game_type, phase, is_open, sort_order)
@@ -334,7 +381,9 @@ values (
   'Concours Photo',
   '1 photo par joueur · Vote après clôture',
   '📸',
-  E'Prenez ou importez votre plus belle photo de la soirée !\nVous pouvez la remplacer tant que les dépôts sont ouverts.\nDès que le concours est clôturé, le vote s''ouvre (impossible de voter pour sa propre photo).',
+  $$Prenez ou importez votre plus belle photo de la soirée !
+Vous pouvez la remplacer tant que les dépôts sont ouverts.
+Dès que le concours est clôturé, le vote s'ouvre (impossible de voter pour sa propre photo).$$,
   'individual',
   'photo',
   'open',
@@ -342,3 +391,33 @@ values (
   4
 )
 on conflict (slug) do nothing;
+
+-- Jeu 5 : Affiche Cinéma (deviner le titre d'un film à partir d'une affiche modifiée)
+insert into public.games (slug, title, subtitle, emoji, description, mode, game_type, phase, is_open, sort_order)
+values (
+  'affiche-cinema',
+  'Affiche Cinéma',
+  'Deviner le titre du film · Année 2026 ou 2027',
+  '🎬',
+  $$Une affiche de film modifiée s'affiche avec l'année de sortie.
+Proposez le titre du film.
+L'organisateur valide chaque proposition après cloture du jeu.$$,
+  'individual',
+  'movie',
+  'open',
+  true,
+  5
+)
+on conflict (slug) do nothing;
+
+-- Exemple d'affiches (à remplacer par de vraies affiches uploadées par l'admin)
+insert into public.movie_posters (game_id, image_url, year, official_title, points, sort_order)
+select g.id, v.image_url, v.year, v.official_title, v.points, v.sort_order
+from public.games g
+cross join (values
+  ('/assets/movies/poster-1.jpg', 2026, $$Le Seigneur des Anneaux : La Communauté de l'Anneau$$, 1, 1),
+  ('/assets/movies/poster-2.jpg', 2027, $$Avatar : La Voie de l'Eau$$, 1, 2),
+  ('/assets/movies/poster-3.jpg', 2026, 'Oppenheimer', 1, 3)
+) as v(image_url, year, official_title, points, sort_order)
+where g.slug = 'affiche-cinema'
+  and not exists (select 1 from public.movie_posters existing where existing.game_id = g.id);

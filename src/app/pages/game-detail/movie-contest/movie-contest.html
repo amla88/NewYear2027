@@ -1,0 +1,145 @@
+<div class="page">
+  <a routerLink="/jeux" class="back-link">‹ Tous les mini-jeux</a>
+
+  @if (game(); as g) {
+    <header class="card card--gold stack">
+      <div class="row row--between">
+        <span class="detail-emoji" aria-hidden="true">{{ g.emoji }}</span>
+        <div class="row">
+          <span class="badge badge--gold">
+            {{ g.mode === 'team' ? 'En équipe' : 'Individuel' }}
+          </span>
+          @if (g.is_open) {
+            <span class="badge badge--open">Ouvert</span>
+          } @else {
+            <span class="badge badge--closed">Clôturé</span>
+          }
+        </div>
+      </div>
+      <h1 class="font-display detail-title">{{ g.title }}</h1>
+      @for (line of g.description.split('\n').map((l) => l.trim()).filter((l) => l.length > 0); track $index) {
+        <p class="detail-desc">{{ line }}</p>
+      }
+    </header>
+
+    <section class="card field">
+      <label for="movie-player-select" class="field__label">Joueur</label>
+      <select
+        id="movie-player-select"
+        class="select"
+        [value]="data.selectedPlayerId()"
+        (change)="onPlayerChange($event)"
+      >
+        <option value="">— Choisir un joueur —</option>
+        @for (player of data.players(); track player.id) {
+          <option [value]="player.id">
+            {{ player.name }}{{ getTeamName(player.team_id) ? ' — Équipe ' + getTeamName(player.team_id) : '' }}
+          </option>
+        }
+      </select>
+    </section>
+
+    @if (!data.selectedPlayerId()) {
+      <div class="alert alert--warn">
+        <span>👤</span>
+        <span>Sélectionnez votre prénom pour participer.</span>
+      </div>
+    } @else if (posters().length === 0) {
+      <div class="card muted small">
+        Aucune affiche n'est encore configurée pour ce jeu.
+      </div>
+    } @else {
+      <section class="card stack">
+        <h2 class="section-title">
+          @if (isClosed()) {
+            Résultats — Affiches
+          } @else {
+            Deviner les titres
+          }
+        </h2>
+        <p class="small muted">
+          @if (isClosed()) {
+            Chaque affiche affiche votre proposition, le titre officiel et si vous avez gagné le point.
+          } @else {
+            Proposez le titre du film pour chaque affiche. Vous pouvez modifier vos propositions tant que le jeu est ouvert.
+          }
+        </p>
+
+        <div class="movie-grid">
+          @for (poster of posters(); track poster.id) {
+            <article class="movie-card">
+              <figure class="movie-poster">
+                <img [src]="poster.image_url" [alt]="poster.official_title" loading="lazy" />
+                <span class="movie-year">{{ poster.year }}</span>
+              </figure>
+
+              <div class="movie-body">
+                @if (!isClosed()) {
+                  <div class="field">
+                    <label class="field__label">Votre proposition</label>
+                    <input
+                      type="text"
+                      class="input"
+                      [value]="drafts()[poster.id] ?? ''"
+                      (input)="onDraftChange(poster.id, $event)"
+                      [disabled]="saving() === poster.id"
+                      placeholder="Titre du film..."
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--block"
+                    [disabled]="saving() === poster.id || !(drafts()[poster.id]?.trim())"
+                    (click)="onSaveGuess(poster.id)"
+                  >
+                    @if (saving() === poster.id) {
+                      Enregistrement...
+                    } @else {
+                      Enregistrer
+                    }
+                  </button>
+                } @else {
+                  <div class="movie-result">
+                    <p class="movie-your-title">
+                      <strong>Votre titre :</strong> {{ poster.guess?.proposal || '— (non proposé) —' }}
+                    </p>
+                    <p class="movie-official-title">
+                      <strong>Titre officiel :</strong> {{ poster.official_title }}
+                    </p>
+                    <p class="movie-status" [class.correct]="poster.guess?.is_correct === true" [class.incorrect]="poster.guess?.is_correct === false">
+                      {{ poster.guess ? guessStatusText(poster.guess) : '—' }}
+                    </p>
+                  </div>
+                }
+              </div>
+            </article>
+          } @empty {
+            <div class="card muted small">Aucune affiche pour le moment.</div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (saveError(); as err) {
+      <div class="alert alert--danger">
+        <span>⚠️</span>
+        <span>{{ err }}</span>
+      </div>
+    }
+
+    @if (saveMessage(); as msg) {
+      <div class="alert alert--success">
+        <span>✅</span>
+        <span>{{ msg }}</span>
+      </div>
+    }
+  } @else if (data.loading()) {
+    <div class="card muted small">Chargement du mini-jeu...</div>
+  } @else {
+    <div class="card stack">
+      <h2>Mini-jeu introuvable</h2>
+      <p class="small muted">Ce jeu n'existe pas ou a été retiré.</p>
+      <a routerLink="/jeux" class="btn btn--secondary">Retour aux jeux</a>
+    </div>
+  }
+</div>

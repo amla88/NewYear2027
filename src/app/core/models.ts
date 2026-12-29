@@ -1,6 +1,6 @@
 export type QuestionFieldType = 'short_text' | 'long_text' | 'choice' | 'number';
 export type GameMode = 'individual' | 'team';
-export type GameType = 'form' | 'photo';
+export type GameType = 'form' | 'photo' | 'movie';
 export type GamePhase = 'open' | 'voting' | 'closed';
 
 export interface Team {
@@ -112,4 +112,42 @@ export interface GameSummary {
   totalQuestions: number;
   answeredCount: number;
   totalSubmissions: number;
+}
+
+export interface MoviePoster {
+  id: string;
+  game_id: string;
+  image_url: string;
+  year: 2026 | 2027;
+  official_title: string;
+  points: number;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface MovieGuess {
+  id: string;
+  poster_id: string;
+  player_id: string;
+  team_id: string | null;
+  participant_key: string;
+  proposal: string;
+  is_correct: boolean | null;
+  points: number | null;
+  updated_at: string;
+}
+
+export interface MoviePosterWithGuess extends MoviePoster {
+  guess: MovieGuess | null;
+  hasGuessed: boolean;
+}
+
+export interface MovieGuessReview {
+  poster: MoviePoster;
+  guesses: MovieGuessWithPlayer[];
+}
+
+export interface MovieGuessWithPlayer extends MovieGuess {
+  player: Player | null;
+  team: Team | null;
 }

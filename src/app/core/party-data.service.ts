@@ -9,6 +9,11 @@ import {
   GameQuestion,
   GameSummary,
   InfoPage,
+  MovieGuess,
+  MovieGuessReview,
+  MovieGuessWithPlayer,
+  MoviePoster,
+  MoviePosterWithGuess,
   PhotoEntry,
   PhotoEntrySummary,
   PhotoVote,
@@ -35,6 +40,8 @@ export class PartyDataService {
   readonly submissions = signal<Submission[]>([]);
   readonly photoEntries = signal<PhotoEntry[]>([]);
   readonly photoVotes = signal<PhotoVote[]>([]);
+  readonly moviePosters = signal<MoviePoster[]>([]);
+  readonly movieGuesses = signal<MovieGuess[]>([]);
   readonly infoPages = signal<InfoPage[]>([]);
 
   readonly loading = signal<boolean>(false);
@@ -57,6 +64,53 @@ export class PartyDataService {
   readonly photoGames = computed<Game[]>(() =>
     this.games().filter((g) => g.game_type === 'photo')
   );
+
+  readonly movieGame = computed<Game | undefined>(() =>
+    this.games().find((g) => g.game_type === 'movie')
+  );
+
+  readonly postersWithMyGuess = computed<MoviePosterWithGuess[]>(() => {
+    const game = this.movieGame();
+    const playerId = this.selectedPlayerId();
+    const guesses = this.movieGuesses();
+    const myGuessesByPoster = new Map(
+      guesses
+        .filter((g) => playerId && g.participant_key === `player:${playerId}`)
+        .map((g) => [g.poster_id, g])
+    );
+
+    return this.moviePosters()
+      .filter((p) => !game || p.game_id === game.id)
+      .map((poster) => {
+        const guess = myGuessesByPoster.get(poster.id) ?? null;
+        return { ...poster, guess, hasGuessed: !!guess };
+      })
+      .sort((a, b) => a.sort_order - b.sort_order);
+  });
+
+  readonly movieGuessesForReview = computed<MovieGuessReview[]>(() => {
+    const playersMap = this.playersById();
+    const teamsMap = this.teamsById();
+    const postersMap = new Map(this.moviePosters().map((p) => [p.id, p]));
+
+    const byPoster = new Map<string, MovieGuessWithPlayer[]>();
+    for (const g of this.movieGuesses()) {
+      const list = byPoster.get(g.poster_id) ?? [];
+      const player = playersMap.get(g.player_id) ?? null;
+      const team = player?.team_id ? (teamsMap.get(player.team_id) ?? null) : null;
+      list.push({ ...g, player, team });
+      byPoster.set(g.poster_id, list);
+    }
+
+    return this.moviePosters()
+      .map((poster) => ({
+        poster,
+        guesses: (byPoster.get(poster.id) ?? []).sort(
+          (a, b) => (a.player?.name ?? '').localeCompare(b.player?.name ?? '')
+        ),
+      }))
+      .sort((a, b) => a.poster.sort_order - b.poster.sort_order);
+  });
 
   readonly selectedPlayer = computed<Player | null>(() => {
     const id = this.selectedPlayerId();
@@ -317,6 +371,8 @@ export class PartyDataService {
         this.submissions.set(store.submissions);
         this.photoEntries.set(store.photoEntries);
         this.photoVotes.set(store.photoVotes);
+        this.moviePosters.set(store.moviePosters ?? []);
+        this.movieGuesses.set(store.movieGuesses ?? []);
         this.infoPages.set(store.infoPages);
       } else {
         const [
@@ -327,6 +383,8 @@ export class PartyDataService {
           submissionsRes,
           photoEntriesRes,
           photoVotesRes,
+          moviePostersRes,
+          movieGuessesRes,
           infoRes,
         ] = await Promise.all([
           this.supabase.from('teams').select('*').order('sort_order').order('name'),
@@ -336,6 +394,8 @@ export class PartyDataService {
           this.supabase.from('submissions').select('*').order('updated_at', { ascending: false }),
           this.supabase.from('photo_entries').select('*').order('updated_at', { ascending: true }),
           this.supabase.from('photo_votes').select('*'),
+          this.supabase.from('movie_posters').select('*').order('sort_order'),
+          this.supabase.from('movie_guesses').select('*').order('updated_at', { ascending: false }),
           this.supabase.from('info_pages').select('*').order('sort_order'),
         ]);
 
@@ -347,6 +407,8 @@ export class PartyDataService {
           submissionsRes.error ||
           photoEntriesRes.error ||
           photoVotesRes.error ||
+          moviePostersRes.error ||
+          movieGuessesRes.error ||
           infoRes.error;
 
         if (firstError) {
@@ -366,6 +428,8 @@ export class PartyDataService {
         this.submissions.set((submissionsRes.data ?? []) as Submission[]);
         this.photoEntries.set((photoEntriesRes.data ?? []) as PhotoEntry[]);
         this.photoVotes.set((photoVotesRes.data ?? []) as PhotoVote[]);
+        this.moviePosters.set((moviePostersRes.data ?? []) as MoviePoster[]);
+        this.movieGuesses.set((movieGuessesRes.data ?? []) as MovieGuess[]);
         this.infoPages.set((infoRes.data ?? []) as InfoPage[]);
       }
 
@@ -658,6 +722,207 @@ export class PartyDataService {
       list.push(saved);
     }
     this.photoVotes.set(list);
+  }
+
+  async saveMovieGuess(
+    posterId: string,
+    playerId: string,
+    proposal: string
+  ): Promise<void> {
+    const game = this.movieGame();
+    if (!game) throw new Error('Jeu Affiche Cinéma introuvable.');
+    const player = this.playersById().get(playerId);
+    if (!player) throw new Error('Joueur introuvable.');
+
+    const poster = this.moviePosters().find((p) => p.id === posterId);
+    if (!poster) throw new Error('Affiche introuvable.');
+
+    const participant_key = this.getParticipantKey(game, player);
+    const team_id = player.team_id;
+    const now = new Date().toISOString();
+
+    const entry = {
+      poster_id: posterId,
+      player_id: player.id,
+      team_id,
+      participant_key,
+      proposal: proposal.trim(),
+      is_correct: null,
+      points: null,
+      updated_at: now,
+    };
+
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      // Demo store doesn't persist movie guesses yet; keep in signal only via local list
+      const existing = this.movieGuesses().find(
+        (g) => g.poster_id === posterId && g.participant_key === participant_key
+      );
+      const merged = [...this.movieGuesses()];
+      if (existing) {
+        const idx = merged.indexOf(existing);
+        merged[idx] = { ...existing, ...entry, id: existing.id };
+      } else {
+        merged.unshift({ id: crypto.randomUUID(), ...entry });
+      }
+      this.movieGuesses.set(merged);
+      return;
+    }
+
+    const { data, error } = await this.supabase
+      .from('movie_guesses')
+      .upsert(entry, { onConflict: 'poster_id,participant_key' })
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    const saved = data as MovieGuess;
+    const merged = [...this.movieGuesses()];
+    const idx = merged.findIndex(
+      (g) => g.id === saved.id || (g.poster_id === posterId && g.participant_key === participant_key)
+    );
+    if (idx >= 0) {
+      merged[idx] = saved;
+    } else {
+      merged.unshift(saved);
+    }
+    this.movieGuesses.set(merged);
+  }
+
+  async validateMovieGuess(
+    guessId: string,
+    isCorrect: boolean,
+    points: number | null
+  ): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      this.movieGuesses.set(
+        this.movieGuesses().map((g) =>
+          g.id === guessId ? { ...g, is_correct: isCorrect, points } : g
+        )
+      );
+      return;
+    }
+
+    const { error } = await this.supabase
+      .from('movie_guesses')
+      .update({ is_correct: isCorrect, points })
+      .eq('id', guessId);
+
+    if (error) throw new Error(error.message);
+    this.movieGuesses.set(
+      this.movieGuesses().map((g) => (g.id === guessId ? { ...g, is_correct: isCorrect, points } : g))
+    );
+  }
+
+  async uploadMoviePoster(
+    gameId: string,
+    file: File,
+    year: 2026 | 2027,
+    officialTitle: string,
+    points: number
+  ): Promise<MoviePoster> {
+    const cleanTitle = officialTitle.trim();
+    if (!cleanTitle) throw new Error('Le titre officiel est obligatoire.');
+    const now = new Date().toISOString();
+
+    if (this.isDemoMode || !this.supabase) {
+      const dataUrl = await this.readFileAsDataUrl(file);
+      const store = this.readDemoStore();
+      const id = crypto.randomUUID();
+      const poster: MoviePoster = {
+        id,
+        game_id: gameId,
+        image_url: dataUrl,
+        year,
+        official_title: cleanTitle,
+        points,
+        sort_order: this.moviePosters().length + 1,
+        created_at: now,
+      };
+      store.moviePosters.push(poster);
+      this.writeDemoStore(store);
+      this.moviePosters.set([...this.moviePosters(), poster]);
+      return poster;
+    }
+
+    // 1. Upload physique sur l'hébergement Ionos via PHP
+    const formData = new FormData();
+    formData.append('game_id', gameId);
+    formData.append('player_id', 'admin');
+    formData.append('photo', file, file.name || 'poster.jpg');
+
+    const response = await fetch('api/photo.php', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      url?: string;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.ok || !payload.url) {
+      throw new Error(payload?.error || "Échec de l'envoi de l'affiche sur le serveur Ionos.");
+    }
+
+    // 2. Enregistrement dans Supabase
+    const { data, error } = await this.supabase
+      .from('movie_posters')
+      .insert({
+        game_id: gameId,
+        image_url: payload.url,
+        year,
+        official_title: cleanTitle,
+        points,
+        sort_order: this.moviePosters().length + 1,
+      })
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    const saved = data as MoviePoster;
+    this.moviePosters.set([...this.moviePosters(), saved]);
+    return saved;
+  }
+
+  async updateMoviePoster(
+    posterId: string,
+    updates: { year?: 2026 | 2027; official_title?: string; points?: number }
+  ): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      this.moviePosters.set(
+        this.moviePosters().map((p) =>
+          p.id === posterId ? { ...p, ...updates } : p
+        )
+      );
+      return;
+    }
+
+    const { error } = await this.supabase
+      .from('movie_posters')
+      .update(updates)
+      .eq('id', posterId);
+
+    if (error) throw new Error(error.message);
+    this.moviePosters.set(
+      this.moviePosters().map((p) =>
+        p.id === posterId ? { ...p, ...updates } : p
+      )
+    );
+  }
+
+  async deleteMoviePoster(posterId: string): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      this.moviePosters.set(this.moviePosters().filter((p) => p.id !== posterId));
+      this.movieGuesses.set(this.movieGuesses().filter((g) => g.poster_id !== posterId));
+      return;
+    }
+
+    const { error } = await this.supabase.from('movie_posters').delete().eq('id', posterId);
+    if (error) throw new Error(error.message);
+    this.moviePosters.set(this.moviePosters().filter((p) => p.id !== posterId));
+    this.movieGuesses.set(this.movieGuesses().filter((g) => g.poster_id !== posterId));
   }
 
   async toggleGameOpen(gameId: string, isOpen: boolean): Promise<void> {

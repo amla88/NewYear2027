@@ -4,10 +4,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PartyDataService } from '../../core/party-data.service';
 import { PhotoContest } from './photo-contest/photo-contest';
+import { MovieContest } from './movie-contest/movie-contest';
 
 @Component({
   selector: 'app-game-detail',
-  imports: [RouterLink, PhotoContest],
+  imports: [RouterLink, PhotoContest, MovieContest],
   templateUrl: './game-detail.html',
   styleUrl: './game-detail.scss',
 })
