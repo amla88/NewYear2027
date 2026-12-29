@@ -18,7 +18,7 @@
 
   <div class="stack">
     @for (summary of data.gameSummaries(); track summary.game.id) {
-      <a [routerLink]="['/jeux', summary.game.slug]" class="card game-card" [class.is-closed]="!summary.game.is_open">
+      <a [routerLink]="['/jeux', summary.game.slug]" class="card game-card" [class.is-closed]="summary.game.phase === 'closed'">
         <div class="row row--between">
           <div class="row">
             <span class="game-card__emoji" aria-hidden="true">{{ summary.game.emoji }}</span>
@@ -29,7 +29,15 @@
               }
             </div>
           </div>
-          @if (summary.game.is_open) {
+          @if (summary.game.game_type === 'photo') {
+            @if (summary.game.phase === 'open') {
+              <span class="badge badge--open">Dépôts</span>
+            } @else if (summary.game.phase === 'voting') {
+              <span class="badge badge--warn">Vote</span>
+            } @else {
+              <span class="badge badge--closed">Terminé</span>
+            }
+          } @else if (summary.game.is_open) {
             <span class="badge badge--open">Ouvert</span>
           } @else {
             <span class="badge badge--closed">Fermé</span>
@@ -40,14 +48,31 @@
 
         <div class="row row--between game-card__footer">
           <div class="row">
-            <span class="badge badge--gold">
-              {{ summary.game.mode === 'team' ? 'En équipe' : 'Individuel' }}
-            </span>
-            <span class="small muted">
-              {{ summary.totalQuestions }} question(s)
-            </span>
+            @if (summary.game.game_type === 'photo') {
+              <span class="badge badge--gold">Concours photo</span>
+              <span class="small muted">{{ summary.totalSubmissions }} photo(s)</span>
+            } @else {
+              <span class="badge badge--gold">
+                {{ summary.game.mode === 'team' ? 'En équipe' : 'Individuel' }}
+              </span>
+              <span class="small muted">
+                {{ summary.totalQuestions }} question(s)
+              </span>
+            }
           </div>
-          @if (data.selectedPlayer()) {
+          @if (summary.game.game_type === 'photo') {
+            <span class="game-card__status">
+              @if (summary.game.phase === 'voting') {
+                Voter ›
+              } @else if (summary.game.phase === 'closed') {
+                Résultats ›
+              } @else if (data.selectedPlayer() && summary.answeredCount) {
+                Photo envoyée
+              } @else {
+                Participer ›
+              }
+            </span>
+          } @else if (data.selectedPlayer()) {
             <span class="game-card__status">
               {{ summary.answeredCount }}/{{ summary.totalQuestions }} complété
             </span>

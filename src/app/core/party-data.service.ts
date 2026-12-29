@@ -5,9 +5,13 @@ import { createInitialDemoStore, DemoStore } from './demo-data';
 import {
   Game,
   GameMode,
+  GamePhase,
   GameQuestion,
   GameSummary,
   InfoPage,
+  PhotoEntry,
+  PhotoEntrySummary,
+  PhotoVote,
   Player,
   PlayerLeaderboardRow,
   Submission,
@@ -17,7 +21,7 @@ import {
 
 const STORAGE_PLAYER_KEY = 'ny2027_selected_player_id';
 const STORAGE_ADMIN_KEY = 'ny2027_admin_unlocked';
-const STORAGE_DEMO_KEY = 'ny2027_demo_store_v2';
+const STORAGE_DEMO_KEY = 'ny2027_demo_store_v3';
 
 @Injectable({ providedIn: 'root' })
 export class PartyDataService {
@@ -29,6 +33,8 @@ export class PartyDataService {
   readonly games = signal<Game[]>([]);
   readonly questions = signal<GameQuestion[]>([]);
   readonly submissions = signal<Submission[]>([]);
+  readonly photoEntries = signal<PhotoEntry[]>([]);
+  readonly photoVotes = signal<PhotoVote[]>([]);
   readonly infoPages = signal<InfoPage[]>([]);
 
   readonly loading = signal<boolean>(false);
@@ -46,6 +52,10 @@ export class PartyDataService {
 
   readonly playersById = computed<Map<string, Player>>(
     () => new Map(this.players().map((p) => [p.id, p]))
+  );
+
+  readonly photoGames = computed<Game[]>(() =>
+    this.games().filter((g) => g.game_type === 'photo')
   );
 
   readonly selectedPlayer = computed<Player | null>(() => {
@@ -69,8 +79,20 @@ export class PartyDataService {
     const player = this.selectedPlayer();
     const allQuestions = this.questions();
     const allSubmissions = this.submissions();
+    const allPhotoEntries = this.photoEntries();
 
     return this.games().map((game) => {
+      if (game.game_type === 'photo') {
+        const entries = allPhotoEntries.filter((e) => e.game_id === game.id);
+        const hasSubmitted = player ? entries.some((e) => e.player_id === player.id) : false;
+        return {
+          game,
+          totalQuestions: 1,
+          answeredCount: hasSubmitted ? 1 : 0,
+          totalSubmissions: entries.length,
+        };
+      }
+
       const qIds = new Set(allQuestions.filter((q) => q.game_id === game.id).map((q) => q.id));
       const gameSubs = allSubmissions.filter((s) => s.game_id === game.id);
       const participantKey = player ? this.getParticipantKey(game, player) : null;
@@ -93,11 +115,6 @@ export class PartyDataService {
     });
   });
 
-  /**
-   * Classement individuel des joueurs :
-   * - Points de leurs réponses individuelles (participant_key = 'player:...')
-   * - + points de TOUTES les réponses d'équipe (participant_key = 'team:...') de leur équipe actuelle
-   */
   readonly playerLeaderboard = computed<PlayerLeaderboardRow[]>(() => {
     const allSubs = this.submissions();
     const teamsMap = this.teamsById();
@@ -140,11 +157,6 @@ export class PartyDataService {
       );
   });
 
-  /**
-   * Classement des équipes :
-   * - Points des réponses d'équipe (participant_key = 'team:<id>')
-   * - + points individuels de tous les joueurs appartenant actuellement à l'équipe
-   */
   readonly teamLeaderboard = computed<TeamLeaderboardRow[]>(() => {
     const allSubs = this.submissions();
     const allPlayers = this.players();
@@ -247,6 +259,50 @@ export class PartyDataService {
     return this.submissions().find((s) => s.question_id === questionId && s.participant_key === key);
   }
 
+  getPhotoEntriesForGame(gameId: string, sortByVotes = false): PhotoEntrySummary[] {
+    const currentPlayerId = this.selectedPlayerId();
+    const playersMap = this.playersById();
+    const teamsMap = this.teamsById();
+    const gameVotes = this.photoVotes().filter((v) => v.game_id === gameId);
+    const myVoteEntryId = currentPlayerId
+      ? (gameVotes.find((v) => v.voter_player_id === currentPlayerId)?.entry_id ?? null)
+      : null;
+
+    const list = this.photoEntries()
+      .filter((entry) => entry.game_id === gameId)
+      .map((entry) => {
+        const player = playersMap.get(entry.player_id) ?? null;
+        const team = player?.team_id ? (teamsMap.get(player.team_id) ?? null) : null;
+        const votesCount = gameVotes.filter((v) => v.entry_id === entry.id).length;
+        return {
+          entry,
+          player,
+          team,
+          votesCount,
+          isVotedByCurrentPlayer: myVoteEntryId === entry.id,
+          isOwnEntry: currentPlayerId !== '' && entry.player_id === currentPlayerId,
+        };
+      });
+
+    if (sortByVotes) {
+      return list.sort(
+        (a, b) =>
+          b.votesCount - a.votesCount ||
+          (a.player?.name ?? '').localeCompare(b.player?.name ?? '')
+      );
+    }
+
+    return list.sort((a, b) => a.entry.updated_at.localeCompare(b.entry.updated_at));
+  }
+
+  getPlayerPhotoEntry(gameId: string, playerId: string): PhotoEntry | undefined {
+    return this.photoEntries().find((e) => e.game_id === gameId && e.player_id === playerId);
+  }
+
+  getPhotoVotesCount(gameId: string): number {
+    return this.photoVotes().filter((v) => v.game_id === gameId).length;
+  }
+
   async loadAll(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
@@ -259,17 +315,29 @@ export class PartyDataService {
         this.games.set(store.games);
         this.questions.set(store.questions);
         this.submissions.set(store.submissions);
+        this.photoEntries.set(store.photoEntries);
+        this.photoVotes.set(store.photoVotes);
         this.infoPages.set(store.infoPages);
       } else {
-        const [teamsRes, playersRes, gamesRes, questionsRes, submissionsRes, infoRes] =
-          await Promise.all([
-            this.supabase.from('teams').select('*').order('sort_order').order('name'),
-            this.supabase.from('players').select('*').order('sort_order').order('name'),
-            this.supabase.from('games').select('*').order('sort_order').order('title'),
-            this.supabase.from('game_questions').select('*').order('sort_order'),
-            this.supabase.from('submissions').select('*').order('updated_at', { ascending: false }),
-            this.supabase.from('info_pages').select('*').order('sort_order'),
-          ]);
+        const [
+          teamsRes,
+          playersRes,
+          gamesRes,
+          questionsRes,
+          submissionsRes,
+          photoEntriesRes,
+          photoVotesRes,
+          infoRes,
+        ] = await Promise.all([
+          this.supabase.from('teams').select('*').order('sort_order').order('name'),
+          this.supabase.from('players').select('*').order('sort_order').order('name'),
+          this.supabase.from('games').select('*').order('sort_order').order('title'),
+          this.supabase.from('game_questions').select('*').order('sort_order'),
+          this.supabase.from('submissions').select('*').order('updated_at', { ascending: false }),
+          this.supabase.from('photo_entries').select('*').order('updated_at', { ascending: true }),
+          this.supabase.from('photo_votes').select('*'),
+          this.supabase.from('info_pages').select('*').order('sort_order'),
+        ]);
 
         const firstError =
           teamsRes.error ||
@@ -277,6 +345,8 @@ export class PartyDataService {
           gamesRes.error ||
           questionsRes.error ||
           submissionsRes.error ||
+          photoEntriesRes.error ||
+          photoVotesRes.error ||
           infoRes.error;
 
         if (firstError) {
@@ -285,9 +355,17 @@ export class PartyDataService {
 
         this.teams.set((teamsRes.data ?? []) as Team[]);
         this.players.set((playersRes.data ?? []) as Player[]);
-        this.games.set((gamesRes.data ?? []) as Game[]);
+        this.games.set(
+          ((gamesRes.data ?? []) as Partial<Game>[]).map((g) => ({
+            ...g,
+            game_type: g.game_type ?? 'form',
+            phase: g.phase ?? (g.is_open ? 'open' : 'closed'),
+          })) as Game[]
+        );
         this.questions.set((questionsRes.data ?? []) as GameQuestion[]);
         this.submissions.set((submissionsRes.data ?? []) as Submission[]);
+        this.photoEntries.set((photoEntriesRes.data ?? []) as PhotoEntry[]);
+        this.photoVotes.set((photoVotesRes.data ?? []) as PhotoVote[]);
         this.infoPages.set((infoRes.data ?? []) as InfoPage[]);
       }
 
@@ -380,10 +458,227 @@ export class PartyDataService {
     this.submissions.set(merged);
   }
 
-  async toggleGameOpen(gameId: string, isOpen: boolean): Promise<void> {
+  async uploadPhoto(
+    gameId: string,
+    playerId: string,
+    file: File,
+    caption: string
+  ): Promise<PhotoEntry> {
+    const compressed = await this.compressImage(file);
+    const cleanCaption = caption.trim();
+    const now = new Date().toISOString();
+
+    if (this.isDemoMode || !this.supabase) {
+      const dataUrl = await this.readFileAsDataUrl(compressed);
+      const store = this.readDemoStore();
+      const idx = store.photoEntries.findIndex(
+        (e) => e.game_id === gameId && e.player_id === playerId
+      );
+      let entry: PhotoEntry;
+      if (idx >= 0) {
+        entry = {
+          ...store.photoEntries[idx],
+          image_url: dataUrl,
+          caption: cleanCaption,
+          updated_at: now,
+        };
+        store.photoEntries[idx] = entry;
+      } else {
+        entry = {
+          id: crypto.randomUUID(),
+          game_id: gameId,
+          player_id: playerId,
+          image_url: dataUrl,
+          caption: cleanCaption,
+          updated_at: now,
+        };
+        store.photoEntries.push(entry);
+      }
+      this.writeDemoStore(store);
+      this.photoEntries.set([...store.photoEntries]);
+      return entry;
+    }
+
+    // 1. Upload physique sur l'hébergement Ionos via PHP
+    const formData = new FormData();
+    formData.append('game_id', gameId);
+    formData.append('player_id', playerId);
+    formData.append('photo', compressed, compressed.name || 'photo.jpg');
+
+    const response = await fetch('api/photo.php', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      url?: string;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.ok || !payload.url) {
+      throw new Error(payload?.error || "Échec de l'envoi de la photo sur le serveur Ionos.");
+    }
+
+    // 2. Enregistrement / mise à jour dans Supabase (1 photo unique par joueur)
+    const { data, error } = await this.supabase
+      .from('photo_entries')
+      .upsert(
+        {
+          game_id: gameId,
+          player_id: playerId,
+          image_url: payload.url,
+          caption: cleanCaption,
+          updated_at: now,
+        },
+        { onConflict: 'game_id,player_id' }
+      )
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    const saved = data as PhotoEntry;
+    const list = [...this.photoEntries()];
+    const idx = list.findIndex(
+      (e) => e.id === saved.id || (e.game_id === gameId && e.player_id === playerId)
+    );
+    if (idx >= 0) {
+      list[idx] = saved;
+    } else {
+      list.push(saved);
+    }
+    this.photoEntries.set(list);
+    return saved;
+  }
+
+  async updatePhotoCaption(entryId: string, caption: string): Promise<void> {
+    const cleanCaption = caption.trim();
+    const now = new Date().toISOString();
+
     if (this.isDemoMode || !this.supabase) {
       const store = this.readDemoStore();
-      store.games = store.games.map((g) => (g.id === gameId ? { ...g, is_open: isOpen } : g));
+      store.photoEntries = store.photoEntries.map((e) =>
+        e.id === entryId ? { ...e, caption: cleanCaption, updated_at: now } : e
+      );
+      this.writeDemoStore(store);
+      this.photoEntries.set([...store.photoEntries]);
+      return;
+    }
+
+    const { error } = await this.supabase
+      .from('photo_entries')
+      .update({ caption: cleanCaption, updated_at: now })
+      .eq('id', entryId);
+
+    if (error) throw new Error(error.message);
+    this.photoEntries.set(
+      this.photoEntries().map((e) =>
+        e.id === entryId ? { ...e, caption: cleanCaption, updated_at: now } : e
+      )
+    );
+  }
+
+  async deletePhotoEntry(entry: PhotoEntry): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.photoEntries = store.photoEntries.filter((e) => e.id !== entry.id);
+      store.photoVotes = store.photoVotes.filter((v) => v.entry_id !== entry.id);
+      this.writeDemoStore(store);
+      this.photoEntries.set([...store.photoEntries]);
+      this.photoVotes.set([...store.photoVotes]);
+      return;
+    }
+
+    const { error } = await this.supabase.from('photo_entries').delete().eq('id', entry.id);
+    if (error) throw new Error(error.message);
+
+    // Suppression best-effort du fichier sur Ionos
+    void fetch('api/photo.php', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: entry.image_url }),
+    }).catch(() => undefined);
+
+    this.photoEntries.set(this.photoEntries().filter((e) => e.id !== entry.id));
+    this.photoVotes.set(this.photoVotes().filter((v) => v.entry_id !== entry.id));
+  }
+
+  async castPhotoVote(gameId: string, entryId: string, voterPlayerId: string): Promise<void> {
+    const entry = this.photoEntries().find((e) => e.id === entryId);
+    if (!entry) throw new Error('Photo introuvable.');
+    if (entry.player_id === voterPlayerId) {
+      throw new Error('Impossible de voter pour votre propre photo.');
+    }
+
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      const idx = store.photoVotes.findIndex(
+        (v) => v.game_id === gameId && v.voter_player_id === voterPlayerId
+      );
+      if (idx >= 0) {
+        store.photoVotes[idx] = { ...store.photoVotes[idx], entry_id: entryId };
+      } else {
+        store.photoVotes.push({
+          id: crypto.randomUUID(),
+          game_id: gameId,
+          entry_id: entryId,
+          voter_player_id: voterPlayerId,
+          created_at: new Date().toISOString(),
+        });
+      }
+      this.writeDemoStore(store);
+      this.photoVotes.set([...store.photoVotes]);
+      return;
+    }
+
+    const { data, error } = await this.supabase
+      .from('photo_votes')
+      .upsert(
+        {
+          game_id: gameId,
+          entry_id: entryId,
+          voter_player_id: voterPlayerId,
+        },
+        { onConflict: 'game_id,voter_player_id' }
+      )
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    const saved = data as PhotoVote;
+    const list = [...this.photoVotes()];
+    const idx = list.findIndex(
+      (v) => v.id === saved.id || (v.game_id === gameId && v.voter_player_id === voterPlayerId)
+    );
+    if (idx >= 0) {
+      list[idx] = saved;
+    } else {
+      list.push(saved);
+    }
+    this.photoVotes.set(list);
+  }
+
+  async toggleGameOpen(gameId: string, isOpen: boolean): Promise<void> {
+    const game = this.games().find((g) => g.id === gameId);
+    const nextPhase: GamePhase = isOpen
+      ? 'open'
+      : game?.game_type === 'photo'
+        ? 'voting'
+        : 'closed';
+
+    await this.setGamePhase(gameId, nextPhase);
+  }
+
+  async setGamePhase(gameId: string, phase: GamePhase): Promise<void> {
+    const isOpen = phase === 'open';
+
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.games = store.games.map((g) =>
+        g.id === gameId ? { ...g, is_open: isOpen, phase } : g
+      );
       this.writeDemoStore(store);
       this.games.set([...store.games]);
       return;
@@ -391,11 +686,13 @@ export class PartyDataService {
 
     const { error } = await this.supabase
       .from('games')
-      .update({ is_open: isOpen })
+      .update({ is_open: isOpen, phase })
       .eq('id', gameId);
 
     if (error) throw new Error(error.message);
-    this.games.set(this.games().map((g) => (g.id === gameId ? { ...g, is_open: isOpen } : g)));
+    this.games.set(
+      this.games().map((g) => (g.id === gameId ? { ...g, is_open: isOpen, phase } : g))
+    );
   }
 
   async updateGameMode(gameId: string, mode: GameMode): Promise<void> {
@@ -551,9 +848,13 @@ export class PartyDataService {
       const store = this.readDemoStore();
       store.players = store.players.filter((p) => p.id !== playerId);
       store.submissions = store.submissions.filter((s) => s.player_id !== playerId);
+      store.photoEntries = store.photoEntries.filter((e) => e.player_id !== playerId);
+      store.photoVotes = store.photoVotes.filter((v) => v.voter_player_id !== playerId);
       this.writeDemoStore(store);
       this.players.set([...store.players]);
       this.submissions.set([...store.submissions]);
+      this.photoEntries.set([...store.photoEntries]);
+      this.photoVotes.set([...store.photoVotes]);
       if (this.selectedPlayerId() === playerId) this.selectPlayer('');
       return;
     }
@@ -562,6 +863,8 @@ export class PartyDataService {
     if (error) throw new Error(error.message);
     this.players.set(this.players().filter((p) => p.id !== playerId));
     this.submissions.set(this.submissions().filter((s) => s.player_id !== playerId));
+    this.photoEntries.set(this.photoEntries().filter((e) => e.player_id !== playerId));
+    this.photoVotes.set(this.photoVotes().filter((v) => v.voter_player_id !== playerId));
     if (this.selectedPlayerId() === playerId) this.selectPlayer('');
   }
 
@@ -597,6 +900,52 @@ export class PartyDataService {
     link.download = `reveillon-2027-reponses-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  /** Redimensionne/compresse les photos smartphone (max 1600px JPEG 82%) pour un envoi rapide */
+  private async compressImage(file: File): Promise<File> {
+    if (file.type === 'image/gif' || typeof createImageBitmap !== 'function') {
+      return file;
+    }
+
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        bitmap.close();
+        return file;
+      }
+
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.82)
+      );
+
+      if (!blob) return file;
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+      return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+    } catch {
+      return file;
+    }
+  }
+
+  private readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Impossible de lire la photo.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   private readDemoStore(): DemoStore {

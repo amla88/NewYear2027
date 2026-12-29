@@ -1,5 +1,7 @@
 export type QuestionFieldType = 'short_text' | 'long_text' | 'choice' | 'number';
 export type GameMode = 'individual' | 'team';
+export type GameType = 'form' | 'photo';
+export type GamePhase = 'open' | 'voting' | 'closed';
 
 export interface Team {
   id: string;
@@ -23,6 +25,8 @@ export interface Game {
   emoji: string;
   description: string;
   mode: GameMode;
+  game_type: GameType;
+  phase: GamePhase;
   is_open: boolean;
   sort_order: number;
 }
@@ -50,6 +54,32 @@ export interface Submission {
   answer: string;
   score: number | null;
   updated_at: string;
+}
+
+export interface PhotoEntry {
+  id: string;
+  game_id: string;
+  player_id: string;
+  image_url: string;
+  caption: string;
+  updated_at: string;
+}
+
+export interface PhotoVote {
+  id: string;
+  game_id: string;
+  entry_id: string;
+  voter_player_id: string;
+  created_at: string;
+}
+
+export interface PhotoEntrySummary {
+  entry: PhotoEntry;
+  player: Player | null;
+  team: Team | null;
+  votesCount: number;
+  isVotedByCurrentPlayer: boolean;
+  isOwnEntry: boolean;
 }
 
 export interface InfoPage {

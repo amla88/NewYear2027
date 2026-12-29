@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { GameMode } from '../../core/models';
+import { GameMode, GamePhase } from '../../core/models';
 import { PartyDataService } from '../../core/party-data.service';
 
 type AdminTab = 'responses' | 'leaderboard' | 'games' | 'teams' | 'players';
@@ -111,6 +111,25 @@ export class Admin {
 
   async refresh(): Promise<void> {
     await this.data.loadAll();
+  }
+
+  async setPhase(gameId: string, phase: GamePhase): Promise<void> {
+    const current = this.data.games().find((g) => g.id === gameId);
+    if (current?.phase === phase) return;
+
+    this.actionError.set(null);
+    this.actionMessage.set(null);
+    try {
+      await this.data.setGamePhase(gameId, phase);
+      const labels: Record<GamePhase, string> = {
+        open: 'Dépôts de photos ouverts. Les joueurs peuvent encore changer leur photo.',
+        voting: 'Vote ouvert. Les photos sont visibles et ne peuvent plus être modifiées.',
+        closed: 'Concours terminé. Le classement des photos est visible.',
+      };
+      this.actionMessage.set(labels[phase]);
+    } catch (err) {
+      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors du changement de phase.');
+    }
   }
 
   async toggleGame(gameId: string, nextOpen: boolean): Promise<void> {

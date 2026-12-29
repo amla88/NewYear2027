@@ -2,7 +2,7 @@
   <header class="row row--between row--wrap">
     <div>
       <h1 class="font-display page-title">Administration</h1>
-      <p class="small muted">Réponses, équipes, joueurs, modes de jeu et classements.</p>
+      <p class="small muted">Réponses, concours photo, équipes, joueurs et classements.</p>
     </div>
     @if (data.isAdminUnlocked()) {
       <div class="row">
@@ -222,32 +222,110 @@
       @case ('games') {
         <div class="stack">
           @for (summary of data.gameSummaries(); track summary.game.id) {
-            <div class="card row row--between row--wrap">
-              <div>
-                <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
+            @if (summary.game.game_type === 'photo') {
+              <article class="card stack">
+                <div class="row row--between row--wrap">
+                  <div>
+                    <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
+                    <p class="small muted">
+                      {{ summary.totalSubmissions }} photo(s) ·
+                      {{ data.getPhotoVotesCount(summary.game.id) }} vote(s)
+                    </p>
+                  </div>
+                  @switch (summary.game.phase) {
+                    @case ('open') {
+                      <span class="badge badge--open">Dépôts ouverts</span>
+                    }
+                    @case ('voting') {
+                      <span class="badge badge--warn">Vote ouvert</span>
+                    }
+                    @default {
+                      <span class="badge badge--closed">Terminé</span>
+                    }
+                  }
+                </div>
+
+                <div class="phase-switch" role="group" [attr.aria-label]="'Phase de ' + summary.game.title">
+                  <button
+                    type="button"
+                    class="phase-switch__btn"
+                    [class.is-active]="summary.game.phase === 'open'"
+                    (click)="setPhase(summary.game.id, 'open')"
+                  >
+                    1. Dépôts
+                  </button>
+                  <button
+                    type="button"
+                    class="phase-switch__btn"
+                    [class.is-active]="summary.game.phase === 'voting'"
+                    (click)="setPhase(summary.game.id, 'voting')"
+                  >
+                    2. Vote
+                  </button>
+                  <button
+                    type="button"
+                    class="phase-switch__btn"
+                    [class.is-active]="summary.game.phase === 'closed'"
+                    (click)="setPhase(summary.game.id, 'closed')"
+                  >
+                    3. Résultats
+                  </button>
+                </div>
                 <p class="small muted">
-                  {{ summary.totalQuestions }} question(s) · {{ summary.totalSubmissions }} réponse(s) reçue(s)
+                  @switch (summary.game.phase) {
+                    @case ('open') {
+                      Les joueurs envoient ou remplacent leur photo. Les autres photos restent cachées.
+                    }
+                    @case ('voting') {
+                      Les photos sont révélées. Chacun vote une fois, pas pour la sienne, et peut changer son choix.
+                    }
+                    @default {
+                      Le vote est fermé. Le podium est visible par tout le monde.
+                    }
+                  }
                 </p>
-              </div>
-              <div class="row row--wrap">
-                <button
-                  type="button"
-                  class="btn btn--secondary btn--sm"
-                  (click)="setGameMode(summary.game.id, summary.game.mode === 'team' ? 'individual' : 'team')"
-                >
-                  {{ summary.game.mode === 'team' ? '👥 Mode équipe' : '🧍 Mode solo' }}
-                </button>
-                @if (summary.game.is_open) {
-                  <button type="button" class="btn btn--danger btn--sm" (click)="toggleGame(summary.game.id, false)">
-                    Fermer
+
+                <div class="admin-photos">
+                  @for (item of data.getPhotoEntriesForGame(summary.game.id, true); track item.entry.id) {
+                    <figure class="admin-photo">
+                      <img [src]="item.entry.image_url" [alt]="item.entry.caption || item.player?.name || 'Photo'" />
+                      <figcaption>
+                        {{ item.player?.name || 'Anonyme' }} · {{ item.votesCount }}
+                      </figcaption>
+                    </figure>
+                  } @empty {
+                    <p class="small muted">Aucune photo reçue pour le moment.</p>
+                  }
+                </div>
+              </article>
+            } @else {
+              <div class="card row row--between row--wrap">
+                <div>
+                  <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
+                  <p class="small muted">
+                    {{ summary.totalQuestions }} question(s) · {{ summary.totalSubmissions }} réponse(s) reçue(s)
+                  </p>
+                </div>
+                <div class="row row--wrap">
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="setGameMode(summary.game.id, summary.game.mode === 'team' ? 'individual' : 'team')"
+                  >
+                    {{ summary.game.mode === 'team' ? '👥 Mode équipe' : '🧍 Mode solo' }}
                   </button>
-                } @else {
-                  <button type="button" class="btn btn--primary btn--sm" (click)="toggleGame(summary.game.id, true)">
-                    Ouvrir
-                  </button>
-                }
+                  @if (summary.game.is_open) {
+                    <button type="button" class="btn btn--danger btn--sm" (click)="toggleGame(summary.game.id, false)">
+                      Fermer
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn--primary btn--sm" (click)="toggleGame(summary.game.id, true)">
+                      Ouvrir
+                    </button>
+                  }
+                </div>
               </div>
-            </div>
+            }
           }
         </div>
       }

@@ -52,6 +52,6 @@ jobs:
           set sftp:auto-confirm yes
           set net:max-retries 3
           set net:timeout 20
-          mirror -R --verbose --no-perms --exclude-glob .git* dist/new-year-2027/browser "$REMOTE_DIR"
+          mirror -R --verbose --no-perms --exclude-glob .git* --exclude-glob "uploads/photos/*/*" dist/new-year-2027/browser "$REMOTE_DIR"
           bye
           EOF

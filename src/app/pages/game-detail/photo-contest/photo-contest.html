@@ -1,0 +1,233 @@
+@if (actionError(); as err) {
+  <div class="alert alert--danger">
+    <span>⚠️</span>
+    <span>{{ err }}</span>
+  </div>
+}
+@if (actionMessage(); as msg) {
+  <div class="alert alert--success">
+    <span>✅</span>
+    <span>{{ msg }}</span>
+  </div>
+}
+
+<!-- Phase 1 : Dépôt de la photo (1 par joueur, remplaçable) -->
+@if (game().phase === 'open') {
+  <section class="card stack">
+    <div class="row row--between row--wrap">
+      <h2 class="section-h">Ma photo pour le concours</h2>
+      <span class="badge badge--gold">{{ totalPhotos() }} photo{{ totalPhotos() > 1 ? 's' : '' }} reçue{{ totalPhotos() > 1 ? 's' : '' }}</span>
+    </div>
+
+    @if (!data.selectedPlayerId()) {
+      <p class="small muted">
+        Sélectionnez d'abord votre prénom ci-dessus pour importer votre photo.
+      </p>
+    } @else {
+      @if (myEntry(); as entry) {
+        <button
+          type="button"
+          class="preview-frame"
+          (click)="openLightbox(entry.image_url, entry.caption)"
+        >
+          <img [src]="entry.image_url" [alt]="entry.caption || 'Ma photo'" class="preview-img" />
+          <span class="badge badge--open preview-badge">En ligne</span>
+        </button>
+      } @else {
+        <label class="dropzone" [class.is-disabled]="uploading()">
+          <input
+            type="file"
+            accept="image/*"
+            class="file-input"
+            [disabled]="uploading()"
+            (change)="onFileSelected($event)"
+          />
+          <span class="dropzone__icon" aria-hidden="true">📷</span>
+          <strong class="dropzone__title">
+            {{ uploading() ? 'Envoi en cours...' : 'Prendre ou choisir une photo' }}
+          </strong>
+          <span class="small muted">1 photo par joueur · JPG, PNG ou WebP</span>
+        </label>
+      }
+
+      <div class="field">
+        <label for="photo-caption" class="field__label">Légende (optionnel)</label>
+        <input
+          id="photo-caption"
+          type="text"
+          maxlength="120"
+          class="input"
+          [value]="captionInput()"
+          [disabled]="uploading()"
+          (input)="onCaptionInput($event)"
+          placeholder="Un petit titre drôle..."
+        />
+      </div>
+
+      @if (myEntry()) {
+        <div class="action-row">
+          <label class="btn btn--primary file-btn" [class.is-disabled]="uploading()">
+            <input
+              type="file"
+              accept="image/*"
+              class="file-input"
+              [disabled]="uploading()"
+              (change)="onFileSelected($event)"
+            />
+            {{ uploading() ? 'Envoi...' : '🔄 Changer ma photo' }}
+          </label>
+          <button
+            type="button"
+            class="btn btn--secondary"
+            [disabled]="uploading()"
+            (click)="onSaveCaption()"
+          >
+            Sauver légende
+          </button>
+        </div>
+        <button
+          type="button"
+          class="btn btn--danger btn--sm"
+          [disabled]="uploading()"
+          (click)="onDeleteMyPhoto()"
+        >
+          Retirer ma photo
+        </button>
+      }
+
+      <p class="small muted center-note">
+        Les autres photos seront révélées dès que l'organisateur clôturera les dépôts pour lancer le vote !
+      </p>
+    }
+  </section>
+}
+
+<!-- Phase 2 : Vote ouvert -->
+@if (game().phase === 'voting') {
+  <section class="alert alert--warn">
+    <span>🗳️</span>
+    <span>
+      <strong>Le vote est ouvert !</strong>
+      Touchez une photo pour l'agrandir, puis votez pour votre préférée (impossible de voter pour la vôtre).
+      @if (myVoteEntryId()) {
+        <br />Vous avez déjà voté — vous pouvez changer votre choix.
+      }
+    </span>
+  </section>
+
+  @if (!data.selectedPlayerId()) {
+    <div class="alert alert--danger">
+      <span>👤</span>
+      <span>Sélectionnez votre prénom ci-dessus pour pouvoir voter.</span>
+    </div>
+  }
+
+  <div class="gallery-grid">
+    @for (item of entries(); track item.entry.id) {
+      <article class="card photo-card" [class.is-voted]="item.isVotedByCurrentPlayer">
+        <button
+          type="button"
+          class="photo-frame"
+          (click)="openLightbox(item.entry.image_url, item.entry.caption || item.player?.name || '')"
+        >
+          <img
+            [src]="item.entry.image_url"
+            [alt]="item.entry.caption || 'Photo du concours'"
+            loading="lazy"
+            class="photo-img"
+          />
+          @if (item.isOwnEntry) {
+            <span class="badge badge--warn photo-tag">Votre photo</span>
+          } @else if (item.isVotedByCurrentPlayer) {
+            <span class="badge badge--open photo-tag">✓ Mon vote</span>
+          }
+        </button>
+
+        <div class="photo-card__body">
+          @if (item.entry.caption) {
+            <p class="photo-caption">{{ item.entry.caption }}</p>
+          }
+          <p class="small muted">
+            {{ item.player?.name || 'Anonyme' }}@if (item.team) { · {{ item.team.name }}}
+          </p>
+
+          @if (item.isOwnEntry) {
+            <button type="button" class="btn btn--secondary btn--sm btn--block" disabled>
+              Vote impossible (la vôtre)
+            </button>
+          } @else if (item.isVotedByCurrentPlayer) {
+            <button type="button" class="btn btn--primary btn--sm btn--block" disabled>
+              ✓ Mon vote actuel
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn--primary btn--sm btn--block"
+              [disabled]="!data.selectedPlayerId() || votingEntryId() !== null"
+              (click)="onVote(item.entry.id)"
+            >
+              {{ votingEntryId() === item.entry.id ? 'Vote...' : '❤️ Voter' }}
+            </button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="card muted small">Aucune photo n'a été déposée pour ce concours.</div>
+    }
+  </div>
+}
+
+<!-- Phase 3 : Concours terminé -> résultats -->
+@if (game().phase === 'closed') {
+  <section class="card card--gold row row--between row--wrap">
+    <div>
+      <h2 class="section-h">Résultats du concours</h2>
+      <p class="small muted">{{ totalPhotos() }} photo(s) · {{ totalVotes() }} vote(s) enregistré(s)</p>
+    </div>
+    <span class="badge badge--closed">Terminé</span>
+  </section>
+
+  <div class="gallery-grid">
+    @for (item of entries(); track item.entry.id; let i = $index) {
+      <article class="card photo-card" [class.is-winner]="i === 0 && item.votesCount > 0">
+        <button
+          type="button"
+          class="photo-frame"
+          (click)="openLightbox(item.entry.image_url, item.entry.caption || item.player?.name || '')"
+        >
+          <img
+            [src]="item.entry.image_url"
+            [alt]="item.entry.caption || 'Photo du concours'"
+            loading="lazy"
+            class="photo-img"
+          />
+          <span class="badge badge--gold photo-tag">
+            @if (i === 0 && item.votesCount > 0) { 🥇 } @else if (i === 1 && item.votesCount > 0) { 🥈 } @else if (i === 2 && item.votesCount > 0) { 🥉 } @else { #{{ i + 1 }} }
+            {{ item.votesCount }} vote{{ item.votesCount > 1 ? 's' : '' }}
+          </span>
+        </button>
+        <div class="photo-card__body">
+          @if (item.entry.caption) {
+            <p class="photo-caption">{{ item.entry.caption }}</p>
+          }
+          <p class="small muted">
+            <strong>{{ item.player?.name || 'Anonyme' }}</strong>@if (item.team) { · {{ item.team.name }}}
+          </p>
+        </div>
+      </article>
+    } @empty {
+      <div class="card muted small">Aucune photo enregistrée.</div>
+    }
+  </div>
+}
+
+<!-- Lightbox plein écran -->
+@if (lightboxUrl(); as url) {
+  <div class="lightbox" (click)="closeLightbox()" role="dialog" aria-modal="true">
+    <button type="button" class="lightbox__close" (click)="closeLightbox()" aria-label="Fermer">✕</button>
+    <img [src]="url" [alt]="lightboxCaption() || 'Photo'" class="lightbox__img" (click)="$event.stopPropagation()" />
+    @if (lightboxCaption()) {
+      <p class="lightbox__caption" (click)="$event.stopPropagation()">{{ lightboxCaption() }}</p>
+    }
+  </div>
+}

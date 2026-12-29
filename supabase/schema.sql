@@ -40,6 +40,8 @@ create table if not exists public.games (
   emoji text not null default '🎉',
   description text not null default '',
   mode text not null default 'individual' check (mode in ('individual', 'team')),
+  game_type text not null default 'form' check (game_type in ('form', 'photo')),
+  phase text not null default 'open' check (phase in ('open', 'voting', 'closed')),
   is_open boolean not null default true,
   sort_order int not null default 0,
   created_at timestamptz not null default now()
@@ -113,6 +115,66 @@ create trigger trg_submissions_updated_at
   before update on public.submissions
   for each row execute function public.set_updated_at();
 
+-- 8. Concours photo (1 photo max par joueur et par jeu, stockée sur Ionos)
+create table if not exists public.photo_entries (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references public.games(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  image_url text not null,
+  caption text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (game_id, player_id)
+);
+
+create table if not exists public.photo_votes (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references public.games(id) on delete cascade,
+  entry_id uuid not null references public.photo_entries(id) on delete cascade,
+  voter_player_id uuid not null references public.players(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (game_id, voter_player_id)
+);
+
+create index if not exists idx_photo_entries_game on public.photo_entries(game_id);
+create index if not exists idx_photo_votes_game on public.photo_votes(game_id);
+create index if not exists idx_photo_votes_entry on public.photo_votes(entry_id);
+
+drop trigger if exists trg_photo_entries_updated_at on public.photo_entries;
+create trigger trg_photo_entries_updated_at
+  before update on public.photo_entries
+  for each row execute function public.set_updated_at();
+
+create or replace function public.prevent_self_photo_vote()
+returns trigger as $$
+declare
+  entry_owner uuid;
+  entry_game uuid;
+begin
+  select player_id, game_id into entry_owner, entry_game
+  from public.photo_entries
+  where id = new.entry_id;
+
+  if entry_owner is null then
+    raise exception 'Photo introuvable.';
+  end if;
+
+  if entry_game <> new.game_id then
+    raise exception 'Cette photo n''appartient pas à ce concours.';
+  end if;
+
+  if entry_owner = new.voter_player_id then
+    raise exception 'Impossible de voter pour votre propre photo.';
+  end if;
+
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_prevent_self_photo_vote on public.photo_votes;
+create trigger trg_prevent_self_photo_vote
+  before insert or update on public.photo_votes
+  for each row execute function public.prevent_self_photo_vote();
+
 -- ============================================================
 -- Sécurité simplifiée (application privée à usage unique)
 -- ============================================================
@@ -122,6 +184,14 @@ alter table public.games enable row level security;
 alter table public.game_questions enable row level security;
 alter table public.submissions enable row level security;
 alter table public.info_pages enable row level security;
+alter table public.photo_entries enable row level security;
+alter table public.photo_votes enable row level security;
+
+drop policy if exists "anon_all_photo_entries" on public.photo_entries;
+create policy "anon_all_photo_entries" on public.photo_entries for all to anon using (true) with check (true);
+
+drop policy if exists "anon_all_photo_votes" on public.photo_votes;
+create policy "anon_all_photo_votes" on public.photo_votes for all to anon using (true) with check (true);
 
 drop policy if exists "anon_all_teams" on public.teams;
 create policy "anon_all_teams" on public.teams for all to anon using (true) with check (true);
@@ -252,3 +322,23 @@ cross join (values
 ) as q(label, helper_text, field_type, options, correct_answer, points, required, sort_order)
 where g.slug = 'prono-solo'
   and not exists (select 1 from public.game_questions existing where existing.game_id = g.id);
+
+-- Migration douce si la table games existait avant le concours photo
+alter table public.games add column if not exists game_type text not null default 'form';
+alter table public.games add column if not exists phase text not null default 'open';
+
+-- Jeu 4 : Concours photo (1 photo par joueur, vote après clôture des dépôts)
+insert into public.games (slug, title, subtitle, emoji, description, mode, game_type, phase, is_open, sort_order)
+values (
+  'concours-photo',
+  'Concours Photo',
+  '1 photo par joueur · Vote après clôture',
+  '📸',
+  E'Prenez ou importez votre plus belle photo de la soirée !\nVous pouvez la remplacer tant que les dépôts sont ouverts.\nDès que le concours est clôturé, le vote s''ouvre (impossible de voter pour sa propre photo).',
+  'individual',
+  'photo',
+  'open',
+  true,
+  4
+)
+on conflict (slug) do nothing;

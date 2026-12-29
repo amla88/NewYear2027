@@ -13,8 +13,8 @@ export class Home {
   protected readonly data = inject(PartyDataService);
   protected readonly appName = environment.appName;
 
-  protected readonly openGames = computed(() =>
-    this.data.gameSummaries().filter((s) => s.game.is_open)
+  protected readonly activeGames = computed(() =>
+    this.data.gameSummaries().filter((s) => s.game.phase !== 'closed')
   );
 
   onPlayerChange(event: Event): void {

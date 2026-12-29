@@ -6,13 +6,24 @@
       <div class="row row--between">
         <span class="detail-emoji" aria-hidden="true">{{ g.emoji }}</span>
         <div class="row">
-          <span class="badge badge--gold">
-            {{ g.mode === 'team' ? 'En équipe' : 'Individuel' }}
-          </span>
-          @if (g.is_open) {
-            <span class="badge badge--open">Ouvert</span>
+          @if (g.game_type === 'photo') {
+            <span class="badge badge--gold">Concours photo</span>
+            @if (g.phase === 'open') {
+              <span class="badge badge--open">Dépôts ouverts</span>
+            } @else if (g.phase === 'voting') {
+              <span class="badge badge--warn">Vote ouvert</span>
+            } @else {
+              <span class="badge badge--closed">Terminé</span>
+            }
           } @else {
-            <span class="badge badge--closed">Fermé</span>
+            <span class="badge badge--gold">
+              {{ g.mode === 'team' ? 'En équipe' : 'Individuel' }}
+            </span>
+            @if (g.is_open) {
+              <span class="badge badge--open">Ouvert</span>
+            } @else {
+              <span class="badge badge--closed">Fermé</span>
+            }
           }
         </div>
       </div>
@@ -37,25 +48,28 @@
           </option>
         }
       </select>
-      @if (g.mode === 'team' && data.selectedPlayerTeam(); as team) {
+      @if (g.game_type !== 'photo' && g.mode === 'team' && data.selectedPlayerTeam(); as team) {
         <span class="field__helper">
           👥 Réponse partagée avec l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong> : les points comptent pour tous ses membres.
         </span>
-      } @else if (g.mode === 'individual' && data.selectedPlayerTeam(); as team) {
+      } @else if (g.game_type !== 'photo' && g.mode === 'individual' && data.selectedPlayerTeam(); as team) {
         <span class="field__helper">
           🧍 Réponse personnelle : vos points comptent pour vous et s'ajoutent à l'équipe <strong [style.color]="team.color || 'var(--gold)'">{{ team.name }}</strong>.
         </span>
       }
     </section>
 
-    @if (!g.is_open) {
-      <div class="alert alert--warn">
-        <span>🔒</span>
-        <span>Ce mini-jeu est fermé pour le moment. Vous pourrez répondre dès que l'organisateur l'ouvrira.</span>
-      </div>
-    }
+    @if (g.game_type === 'photo') {
+      <app-photo-contest [game]="g" />
+    } @else {
+      @if (!g.is_open) {
+        <div class="alert alert--warn">
+          <span>🔒</span>
+          <span>Ce mini-jeu est fermé pour le moment. Vous pourrez répondre dès que l'organisateur l'ouvrira.</span>
+        </div>
+      }
 
-    <form class="stack" (submit)="onSubmit($event)">
+      <form class="stack" (submit)="onSubmit($event)">
       @for (q of questions(); track q.id; let i = $index) {
         <div class="card field">
           <div class="row row--between">
@@ -158,6 +172,7 @@
         </p>
       }
     </form>
+    }
   } @else if (data.loading()) {
     <div class="card muted small">Chargement du mini-jeu...</div>
   } @else {

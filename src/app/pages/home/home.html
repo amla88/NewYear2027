@@ -55,30 +55,44 @@
     }
   </section>
 
-  <h2 class="section-title">Mini-jeux ouverts</h2>
+  <h2 class="section-title">Mini-jeux en cours</h2>
 
   @if (data.loading() && data.games().length === 0) {
     <div class="card muted small">Chargement des mini-jeux...</div>
-  } @else if (openGames().length === 0) {
+  } @else if (activeGames().length === 0) {
     <div class="card muted small">
       Aucun mini-jeu n'est ouvert pour le moment. Revenez bientôt ou consultez le programme !
     </div>
   } @else {
     <div class="stack">
-      @for (summary of openGames(); track summary.game.id) {
+      @for (summary of activeGames(); track summary.game.id) {
         <a [routerLink]="['/jeux', summary.game.slug]" class="card game-link">
           <div class="game-link__emoji" aria-hidden="true">{{ summary.game.emoji }}</div>
           <div class="game-link__body">
             <div class="row row--between">
               <h3 class="game-link__title">{{ summary.game.title }}</h3>
-              <span class="badge badge--gold">
-                {{ summary.game.mode === 'team' ? 'Équipe' : 'Solo' }}
-              </span>
+              @if (summary.game.game_type === 'photo') {
+                <span class="badge" [class.badge--warn]="summary.game.phase === 'voting'" [class.badge--gold]="summary.game.phase !== 'voting'">
+                  {{ summary.game.phase === 'voting' ? 'Vote' : 'Photo' }}
+                </span>
+              } @else {
+                <span class="badge badge--gold">
+                  {{ summary.game.mode === 'team' ? 'Équipe' : 'Solo' }}
+                </span>
+              }
             </div>
             @if (summary.game.subtitle) {
               <p class="small muted">{{ summary.game.subtitle }}</p>
             }
-            @if (data.selectedPlayer()) {
+            @if (summary.game.game_type === 'photo') {
+              <p class="game-link__progress">
+                @if (summary.game.phase === 'voting') {
+                  Vote ouvert · choisissez votre photo préférée
+                } @else if (data.selectedPlayer()) {
+                  {{ summary.answeredCount ? 'Votre photo est envoyée' : 'Votre photo est à envoyer' }}
+                }
+              </p>
+            } @else if (data.selectedPlayer()) {
               <p class="game-link__progress">
                 {{ summary.answeredCount }} / {{ summary.totalQuestions }} réponse(s) enregistrée(s)
               </p>

@@ -3,10 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PartyDataService } from '../../core/party-data.service';
+import { PhotoContest } from './photo-contest/photo-contest';
 
 @Component({
   selector: 'app-game-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, PhotoContest],
   templateUrl: './game-detail.html',
   styleUrl: './game-detail.scss',
 })

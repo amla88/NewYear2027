@@ -1,4 +1,4 @@
-import { Game, GameQuestion, InfoPage, Player, Submission, Team } from './models';
+import { Game, GameQuestion, InfoPage, PhotoEntry, PhotoVote, Player, Submission, Team } from './models';
 
 export interface DemoStore {
   teams: Team[];
@@ -6,6 +6,8 @@ export interface DemoStore {
   games: Game[];
   questions: GameQuestion[];
   submissions: Submission[];
+  photoEntries: PhotoEntry[];
+  photoVotes: PhotoVote[];
   infoPages: InfoPage[];
 }
 
@@ -34,6 +36,8 @@ export function createInitialDemoStore(): DemoStore {
         description:
           "Répondez aux petites questions souvenirs de l'année 2026.\nJeu en équipe : une seule réponse par équipe et les points comptent pour tous ses joueurs !",
         mode: 'team',
+        game_type: 'form',
+        phase: 'open',
         is_open: true,
         sort_order: 1,
       },
@@ -46,6 +50,8 @@ export function createInitialDemoStore(): DemoStore {
         description:
           "Notez le titre et l'artiste pour chaque extrait diffusé.\nLes points sont attribués par l'organisateur et crédités à tous les joueurs de l'équipe.",
         mode: 'team',
+        game_type: 'form',
+        phase: 'closed',
         is_open: false,
         sort_order: 2,
       },
@@ -58,8 +64,24 @@ export function createInitialDemoStore(): DemoStore {
         description:
           "Chaque joueur fait son propre pronostic !\nVos points sont crédités à vous-même (et s'ajoutent au total de votre équipe si vous en avez une).",
         mode: 'individual',
+        game_type: 'form',
+        phase: 'open',
         is_open: true,
         sort_order: 3,
+      },
+      {
+        id: 'g-4',
+        slug: 'concours-photo',
+        title: 'Concours Photo',
+        subtitle: '1 photo par joueur · Vote après clôture',
+        emoji: '📸',
+        description:
+          "Prenez ou importez votre plus belle photo de la soirée !\nVous pouvez la remplacer tant que les dépôts sont ouverts.\nDès que le concours est clôturé, le vote s'ouvre (impossible de voter pour sa propre photo).",
+        mode: 'individual',
+        game_type: 'photo',
+        phase: 'open',
+        is_open: true,
+        sort_order: 4,
       },
     ],
     questions: [
@@ -149,6 +171,8 @@ export function createInitialDemoStore(): DemoStore {
       },
     ],
     submissions: [],
+    photoEntries: [],
+    photoVotes: [],
     infoPages: [
       {
         id: 'i-1',
