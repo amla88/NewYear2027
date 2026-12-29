@@ -1,9 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { GameMode, GamePhase, MovieGuessWithPlayer, MoviePoster } from '../../core/models';
+import { GameMode, GamePhase } from '../../core/models';
 import { PartyDataService } from '../../core/party-data.service';
 
-type AdminTab = 'responses' | 'leaderboard' | 'games' | 'teams' | 'players' | 'movies';
+type AdminTab = 'responses' | 'leaderboard' | 'games' | 'teams' | 'players';
 
 @Component({
   selector: 'app-admin',
@@ -31,13 +31,6 @@ export class Admin {
   protected readonly actionError = signal<string | null>(null);
 
   protected readonly teamColors = ['#e8c670', '#a78bfa', '#38bdf8', '#4ade80', '#fb7185', '#fb923c'];
-
-  protected readonly moviePosterFile = signal<File | null>(null);
-  protected readonly moviePosterYear = signal<2026 | 2027>(2026);
-  protected readonly moviePosterTitle = signal<string>('');
-  protected readonly moviePosterPoints = signal<number>(1);
-
-  protected readonly movieGame = computed(() => this.data.movieGame());
 
   protected readonly filteredSubmissions = computed(() => {
     const gameId = this.filterGameId();
@@ -234,117 +227,5 @@ export class Admin {
     } catch (err) {
       this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la suppression.');
     }
-  }
-
-  onMoviePosterFileSelected(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    this.moviePosterFile.set(file);
-  }
-
-  onMoviePosterYearChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as unknown as 2026 | 2027;
-    this.moviePosterYear.set(value);
-  }
-
-  onMoviePosterTitleInput(event: Event): void {
-    this.moviePosterTitle.set((event.target as HTMLInputElement).value);
-  }
-
-  onMoviePosterPointsInput(event: Event): void {
-    this.moviePosterPoints.set(Number((event.target as HTMLInputElement).value) || 1);
-  }
-
-  async onUploadMoviePoster(event: Event): Promise<void> {
-    event.preventDefault();
-    this.actionError.set(null);
-    this.actionMessage.set(null);
-    const game = this.movieGame();
-    if (!game) {
-      this.actionError.set('Jeu Affiche Cinéma introuvable.');
-      return;
-    }
-    const file = this.moviePosterFile();
-    if (!file) {
-      this.actionError.set('Sélectionnez une image d\'affiche.');
-      return;
-    }
-    const title = this.moviePosterTitle().trim();
-    if (!title) {
-      this.actionError.set('Le titre officiel est obligatoire.');
-      return;
-    }
-
-    try {
-      await this.data.uploadMoviePoster(game.id, file, this.moviePosterYear(), title, this.moviePosterPoints());
-      this.moviePosterFile.set(null);
-      this.moviePosterTitle.set('');
-      this.moviePosterPoints.set(1);
-      this.actionMessage.set('Affiche ajoutée.');
-    } catch (err) {
-      this.actionError.set(err instanceof Error ? err.message : "Erreur lors de l'ajout de l'affiche.");
-    }
-  }
-
-  async onUpdateMoviePoster(posterId: string, year: 2026 | 2027, title: string, points: number): Promise<void> {
-    this.actionError.set(null);
-    try {
-      await this.data.updateMoviePoster(posterId, { year, official_title: title.trim(), points });
-      this.actionMessage.set('Affiche mise à jour.');
-    } catch (err) {
-      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.');
-    }
-  }
-
-  async onDeleteMoviePoster(posterId: string, title: string): Promise<void> {
-    if (!confirm(`Supprimer l'affiche « ${title} » ?`)) return;
-    this.actionError.set(null);
-    this.actionMessage.set(null);
-    try {
-      await this.data.deleteMoviePoster(posterId);
-      this.actionMessage.set('Affiche supprimée.');
-    } catch (err) {
-      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la suppression.');
-    }
-  }
-
-  async onValidateMovieGuess(guessId: string, isCorrect: boolean, points: number | null): Promise<void> {
-    this.actionError.set(null);
-    try {
-      await this.data.validateMovieGuess(guessId, isCorrect, points);
-      this.actionMessage.set(isCorrect ? 'Proposition validée.' : 'Proposition marquée incorrecte.');
-    } catch (err) {
-      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la validation.');
-    }
-  }
-
-  guessStatus(guess: { is_correct: boolean | null; points: number | null; posterPoints?: number }): string {
-    if (guess.is_correct === null) return 'En attente';
-    if (guess.is_correct) return `Validé — ${guess.posterPoints ?? 1} pt`;
-    return 'Incorrect — 0 pt';
-  }
-
-  private getMoviePoster(posterId: string): { year: 2026 | 2027; official_title: string; points: number } | undefined {
-    return this.data.moviePosters().find((p) => p.id === posterId);
-  }
-
-  async onEditPosterTitle(posterId: string, event: Event): Promise<void> {
-    const title = (event.target as HTMLInputElement).value;
-    const poster = this.getMoviePoster(posterId);
-    if (!poster) return;
-    await this.onUpdateMoviePoster(posterId, poster.year, title, poster.points);
-  }
-
-  async onEditPosterYear(posterId: string, event: Event): Promise<void> {
-    const year = (event.target as HTMLSelectElement).value as unknown as 2026 | 2027;
-    const poster = this.getMoviePoster(posterId);
-    if (!poster) return;
-    await this.onUpdateMoviePoster(posterId, year, poster.official_title, poster.points);
-  }
-
-  async onEditPosterPoints(posterId: string, event: Event): Promise<void> {
-    const points = Number((event.target as HTMLInputElement).value) || 0;
-    const poster = this.getMoviePoster(posterId);
-    if (!poster) return;
-    await this.onUpdateMoviePoster(posterId, poster.year, poster.official_title, points);
   }
 }

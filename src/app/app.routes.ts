@@ -22,6 +22,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
   },
   {
+    path: 'admin/movie-settings',
+    loadComponent: () => import('./pages/admin/movie-settings/movie-settings').then((m) => m.MovieSettings),
+  },
+  {
     path: '**',
     redirectTo: '',
   },
