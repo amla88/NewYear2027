@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { playerRequiredGuard } from './core/guards/player-required.guard';
 
 export const routes: Routes = [
   {
@@ -8,14 +9,17 @@ export const routes: Routes = [
   {
     path: 'jeux',
     loadComponent: () => import('./pages/games/games').then((m) => m.Games),
+    canActivate: [playerRequiredGuard],
   },
   {
     path: 'jeux/:slug',
     loadComponent: () => import('./pages/game-detail/game-detail').then((m) => m.GameDetail),
+    canActivate: [playerRequiredGuard],
   },
   {
     path: 'infos',
     loadComponent: () => import('./pages/infos/infos').then((m) => m.Infos),
+    canActivate: [playerRequiredGuard],
   },
   {
     path: 'admin',

@@ -25,8 +25,11 @@ import {
 } from './models';
 
 const STORAGE_PLAYER_KEY = 'ny2027_selected_player_id';
+const STORAGE_PLAYER_AT_KEY = 'ny2027_selected_player_at';
 const STORAGE_ADMIN_KEY = 'ny2027_admin_unlocked';
 const STORAGE_DEMO_KEY = 'ny2027_demo_store_v3';
+
+const PLAYER_SELECTION_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
 @Injectable({ providedIn: 'root' })
 export class PartyDataService {
@@ -49,9 +52,20 @@ export class PartyDataService {
   readonly lastRefreshedAt = signal<Date | null>(null);
 
   readonly selectedPlayerId = signal<string>(this.readLocalStorage(STORAGE_PLAYER_KEY) ?? '');
+  readonly selectedPlayerAt = signal<number>(
+    Number(this.readLocalStorage(STORAGE_PLAYER_AT_KEY) ?? 0)
+  );
   readonly isAdminUnlocked = signal<boolean>(
     this.readSessionStorage(STORAGE_ADMIN_KEY) === 'true'
   );
+
+  readonly hasValidPlayerSelection = computed<boolean>(() => {
+    const id = this.selectedPlayerId();
+    const at = this.selectedPlayerAt();
+    if (!id || !at) return false;
+    if (Date.now() - at > PLAYER_SELECTION_TTL_MS) return false;
+    return this.playersById().has(id);
+  });
 
   readonly teamsById = computed<Map<string, Team>>(
     () => new Map(this.teams().map((t) => [t.id, t]))
@@ -114,6 +128,7 @@ export class PartyDataService {
 
   readonly selectedPlayer = computed<Player | null>(() => {
     const id = this.selectedPlayerId();
+    if (!this.hasValidPlayerSelection()) return null;
     return this.players().find((p) => p.id === id) ?? null;
   });
 
@@ -266,6 +281,10 @@ export class PartyDataService {
     return this.teamsById().get(teamId) ?? null;
   }
 
+  getTeamName(teamId: string | null): string | null {
+    return this.getTeamById(teamId)?.name ?? null;
+  }
+
   getTeamMembers(teamId: string): Player[] {
     return this.players().filter((p) => p.team_id === teamId);
   }
@@ -279,7 +298,16 @@ export class PartyDataService {
 
   selectPlayer(playerId: string): void {
     this.selectedPlayerId.set(playerId);
+    this.selectedPlayerAt.set(Date.now());
     this.writeLocalStorage(STORAGE_PLAYER_KEY, playerId);
+    this.writeLocalStorage(STORAGE_PLAYER_AT_KEY, String(Date.now()));
+  }
+
+  logout(): void {
+    this.selectedPlayerId.set('');
+    this.selectedPlayerAt.set(0);
+    this.writeLocalStorage(STORAGE_PLAYER_KEY, '');
+    this.writeLocalStorage(STORAGE_PLAYER_AT_KEY, '0');
   }
 
   unlockAdmin(pin: string): boolean {

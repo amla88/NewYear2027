@@ -1,0 +1,52 @@
+.user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.user-bar__avatar {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.user-bar__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.user-bar__name {
+  font-weight: 600;
+  color: var(--gold-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-bar__subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.user-bar--select {
+  justify-content: center;
+}
+
+.user-bar--select .user-bar__subtitle {
+  margin-right: 10px;
+  white-space: nowrap;
+}
+
+.user-bar--select .select {
+  width: auto;
+  min-width: 220px;
+}
