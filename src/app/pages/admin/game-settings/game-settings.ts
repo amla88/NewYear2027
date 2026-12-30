@@ -42,7 +42,7 @@ export class GameSettings implements OnDestroy {
   readonly editingQuestion = signal<GameQuestion | null>(null);
   readonly isAdding = signal<boolean>(false);
   readonly questionInput = signal<string>('');
-  readonly optionsInput = signal<string[]>([]);
+  editOptions: string[] = [];
   readonly pointsInput = signal<number>(0);
   readonly requiredInput = signal<boolean>(true);
   readonly fieldTypeInput = signal<'short_text' | 'long_text' | 'choice' | 'number'>('short_text');
@@ -75,7 +75,7 @@ export class GameSettings implements OnDestroy {
     this.editingQuestion.set(null);
     this.isAdding.set(true);
     this.questionInput.set('');
-    this.optionsInput.set([]);
+    this.editOptions = [];
     this.pointsInput.set(1);
     this.requiredInput.set(true);
     this.fieldTypeInput.set('short_text');
@@ -84,32 +84,25 @@ export class GameSettings implements OnDestroy {
   editQuestion(q: GameQuestion): void {
     this.editingQuestion.set(q);
     this.questionInput.set(q.label ?? '');
-    this.optionsInput.set(q.options ?? []);
+    this.editOptions = q.options ?? [];
     this.pointsInput.set(q.points);
     this.requiredInput.set(q.required ?? false);
     this.fieldTypeInput.set(q.field_type as any);
   }
 
   addOption(): void {
-    this.optionsInput.set([...this.optionsInput(), '']);
+    this.editOptions = [...this.editOptions, ''];
   }
 
   removeOption(i: number): void {
-    this.optionsInput.set(this.optionsInput().filter((_, idx) => idx !== i));
-  }
-
-  onOptionInput(i: number, event: Event): void {
-    const el = event.target as HTMLInputElement;
-    const opts = [...this.optionsInput()];
-    opts[i] = el.value;
-    this.optionsInput.set(opts);
+    this.editOptions = this.editOptions.filter((_, idx) => idx !== i);
   }
 
   cancelEdit(): void {
     this.editingQuestion.set(null);
     this.isAdding.set(false);
     this.questionInput.set('');
-    this.optionsInput.set([]);
+    this.editOptions = [];
   }
 
   async saveQuestion(): Promise<void> {
@@ -123,7 +116,7 @@ export class GameSettings implements OnDestroy {
       label,
       helper_text: null,
       field_type: this.fieldTypeInput(),
-      options: this.fieldTypeInput() === 'choice' ? this.optionsInput().filter((o) => o.trim()) : null,
+      options: this.fieldTypeInput() === 'choice' ? this.editOptions.filter((o) => o.trim()) : null,
       correct_answer: null,
       points: this.pointsInput(),
       required: this.requiredInput(),

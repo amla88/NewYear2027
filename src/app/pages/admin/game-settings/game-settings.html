@@ -97,12 +97,11 @@
             @if (fieldTypeInput() === 'choice') {
               <div class="form-row">
                 <label class="form-label">Choix</label>
-                @for (opt of optionsInput(); track opt; let i = $index) {
+                @for (opt of editOptions; track opt; let i = $index) {
                   <div class="row row--between row--wrap">
                     <input
                       class="input"
-                      [value]="optionsInput()[i]"
-                      (input)="onOptionInput(i, $event)"
+                      [(ngModel)]="editOptions[i]"
                       placeholder="Choix {{ i + 1 }}"
                     />
                     <button type="button" class="btn btn--danger btn--sm" (click)="removeOption(i)">
