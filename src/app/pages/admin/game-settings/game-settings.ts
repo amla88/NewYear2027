@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Game, GameMode, GamePhase, GameQuestion } from '../../../core/models';
@@ -11,7 +11,7 @@ import { PartyDataService } from '../../../core/party-data.service';
   standalone: true,
   imports: [RouterLink, FormsModule],
 })
-export class GameSettings implements OnDestroy {
+export class GameSettings {
   protected readonly data = inject(PartyDataService);
   protected readonly route = inject(ActivatedRoute);
   protected readonly router = inject(Router);
@@ -43,6 +43,7 @@ export class GameSettings implements OnDestroy {
   readonly isAdding = signal<boolean>(false);
   readonly questionInput = signal<string>('');
   editOptions: string[] = [];
+  correctAnswerInput = signal<string>('');
   readonly pointsInput = signal<number>(0);
   readonly requiredInput = signal<boolean>(true);
   readonly fieldTypeInput = signal<'short_text' | 'long_text' | 'choice' | 'number'>('short_text');
@@ -52,8 +53,6 @@ export class GameSettings implements OnDestroy {
       this.slug.set(p['slug']);
     });
   }
-
-  ngOnDestroy(): void {}
 
   async setPhase(phase: GamePhase): Promise<void> {
     const g = this.game();
@@ -76,6 +75,7 @@ export class GameSettings implements OnDestroy {
     this.isAdding.set(true);
     this.questionInput.set('');
     this.editOptions = [];
+    this.correctAnswerInput.set('');
     this.pointsInput.set(1);
     this.requiredInput.set(true);
     this.fieldTypeInput.set('short_text');
@@ -85,9 +85,18 @@ export class GameSettings implements OnDestroy {
     this.editingQuestion.set(q);
     this.questionInput.set(q.label ?? '');
     this.editOptions = q.options ?? [];
+    this.correctAnswerInput.set(q.correct_answer ?? '');
     this.pointsInput.set(q.points);
     this.requiredInput.set(q.required ?? false);
     this.fieldTypeInput.set(q.field_type as any);
+  }
+
+  cancelEdit(): void {
+    this.editingQuestion.set(null);
+    this.isAdding.set(false);
+    this.questionInput.set('');
+    this.editOptions = [];
+    this.correctAnswerInput.set('');
   }
 
   addOption(): void {
@@ -96,13 +105,6 @@ export class GameSettings implements OnDestroy {
 
   removeOption(i: number): void {
     this.editOptions = this.editOptions.filter((_, idx) => idx !== i);
-  }
-
-  cancelEdit(): void {
-    this.editingQuestion.set(null);
-    this.isAdding.set(false);
-    this.questionInput.set('');
-    this.editOptions = [];
   }
 
   async saveQuestion(): Promise<void> {
@@ -117,7 +119,7 @@ export class GameSettings implements OnDestroy {
       helper_text: null,
       field_type: this.fieldTypeInput(),
       options: this.fieldTypeInput() === 'choice' ? this.editOptions.filter((o) => o.trim()) : null,
-      correct_answer: null,
+      correct_answer: this.correctAnswerInput().trim() || null,
       points: this.pointsInput(),
       required: this.requiredInput(),
       sort_order: this.questions().length + 1,

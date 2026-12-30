@@ -67,7 +67,7 @@
       <h3>Questions</h3>
       <p class="small muted">
         @if (game()?.game_type === 'form') {
-          Gérez les questions du questionnaire.
+          Gérez les questions du questionnaire. Le champ <strong>Réponse correcte</strong> est réservé à l'administration.
         } @else {
           Ce type de jeu ne possède pas de questions configurables.
         }
@@ -115,6 +115,14 @@
               </div>
             }
             <div class="form-row">
+              <label class="form-label">Réponse correcte (admin uniquement)</label>
+              <input
+                class="input"
+                [(ngModel)]="correctAnswerInput"
+                placeholder="Réponse attendue pour la correction"
+              />
+            </div>
+            <div class="form-row">
               <label class="form-label">Points</label>
               <input
                 class="input"
@@ -150,6 +158,7 @@
               <tr>
                 <th>Intitulé</th>
                 <th>Type</th>
+                <th>Réponse correcte</th>
                 <th>Points</th>
                 <th>Obligatoire</th>
                 <th class="table--right">Actions</th>
@@ -160,6 +169,7 @@
                 <tr>
                   <td>{{ q.label }}</td>
                   <td class="small muted">{{ q.field_type }}</td>
+                  <td class="small muted">{{ q.correct_answer || '—' }}</td>
                   <td>{{ q.points }}</td>
                   <td>{{ q.required ? 'Oui' : 'Non' }}</td>
                   <td class="table--right">
@@ -181,7 +191,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="muted small text-center">Aucune question configurée.</td>
+                  <td colspan="6" class="muted small text-center">Aucune question configurée.</td>
                 </tr>
               }
             </tbody>
