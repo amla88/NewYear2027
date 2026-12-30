@@ -34,11 +34,15 @@
               <span class="badge badge--open">Dépôts</span>
             } @else if (summary.game.phase === 'voting') {
               <span class="badge badge--warn">Vote</span>
+            } @else if (summary.game.phase === 'termine') {
+              <span class="badge badge--closed">Terminé</span>
             } @else {
               <span class="badge badge--closed">Terminé</span>
             }
           } @else if (summary.game.is_open) {
             <span class="badge badge--open">Ouvert</span>
+          } @else if (summary.game.phase === 'termine') {
+            <span class="badge badge--closed">Terminé</span>
           } @else {
             <span class="badge badge--closed">Fermé</span>
           }
@@ -64,7 +68,7 @@
             <span class="game-card__status">
               @if (summary.game.phase === 'voting') {
                 Voter ›
-              } @else if (summary.game.phase === 'closed') {
+              } @else if (summary.game.phase === 'closed' || summary.game.phase === 'termine') {
                 Résultats ›
               } @else if (data.selectedPlayer() && summary.answeredCount) {
                 Photo envoyée

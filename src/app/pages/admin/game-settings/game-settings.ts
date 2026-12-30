@@ -29,6 +29,7 @@ export class GameSettings {
     open: 'Ouvert',
     voting: 'Vote',
     closed: 'Fermé',
+    termine: 'Terminé',
   };
 
   protected readonly modeLabels: Record<GameMode, string> = {
@@ -36,7 +37,7 @@ export class GameSettings {
     team: 'En équipe',
   };
 
-  protected readonly phaseOptions: GamePhase[] = ['open', 'voting', 'closed'];
+  protected readonly phaseOptions: GamePhase[] = ['closed', 'open', 'voting', 'termine'];
   protected readonly modeOptions: GameMode[] = ['individual', 'team'];
 
   readonly editingQuestion = signal<GameQuestion | null>(null);

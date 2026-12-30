@@ -20,7 +20,7 @@ export class Games {
   }
 
   onGameCardClick(event: Event, game: { is_open: boolean; phase: string; game_type: string }): void {
-    const closed = game.game_type === 'photo' ? game.phase === 'closed' : !game.is_open;
+    const closed = game.game_type === 'photo' ? game.phase === 'closed' || game.phase === 'termine' : !game.is_open || game.phase === 'termine';
     if (closed) {
       event.preventDefault();
     }

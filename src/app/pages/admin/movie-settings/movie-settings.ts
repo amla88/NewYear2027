@@ -35,6 +35,7 @@ export class MovieSettings {
     open: 'Dépôts',
     voting: 'Vote',
     closed: 'Résultats',
+    termine: 'Terminé',
   } as const;
 
   setPhase(phase: GamePhase): void {
@@ -138,4 +139,4 @@ export class MovieSettings {
   }
 }
 
-type GamePhase = 'open' | 'voting' | 'closed';
+type GamePhase = 'open' | 'voting' | 'closed' | 'termine';

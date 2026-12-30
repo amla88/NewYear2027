@@ -11,6 +11,8 @@
           </span>
           @if (g.is_open) {
             <span class="badge badge--open">Ouvert</span>
+          } @else if (g.phase === 'termine') {
+            <span class="badge badge--closed">Terminé</span>
           } @else {
             <span class="badge badge--closed">Clôturé</span>
           }

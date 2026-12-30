@@ -126,6 +126,7 @@ export class Admin {
         open: 'Dépôts de photos ouverts. Les joueurs peuvent encore changer leur photo.',
         voting: 'Vote ouvert. Les photos sont visibles et ne peuvent plus être modifiées.',
         closed: 'Concours terminé. Le classement des photos est visible.',
+        termine: 'Tout est clos. Résultats et réponses sont définitivement visibles.',
       };
       this.actionMessage.set(labels[phase]);
     } catch (err) {

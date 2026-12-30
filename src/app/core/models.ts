@@ -1,7 +1,7 @@
 export type QuestionFieldType = 'short_text' | 'long_text' | 'choice' | 'number';
 export type GameMode = 'individual' | 'team';
 export type GameType = 'form' | 'photo' | 'movie';
-export type GamePhase = 'open' | 'voting' | 'closed';
+export type GamePhase = 'open' | 'voting' | 'closed' | 'termine';
 
 export interface Team {
   id: string;

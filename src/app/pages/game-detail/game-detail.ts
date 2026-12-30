@@ -32,8 +32,13 @@ export class GameDetail implements OnDestroy {
   protected readonly isClosed = computed(() => {
     const g = this.game();
     if (!g) return false;
-    if (g.game_type === 'photo') return g.phase === 'closed';
-    return !g.is_open;
+    if (g.game_type === 'photo') return g.phase === 'closed' || g.phase === 'termine';
+    return !g.is_open || g.phase === 'termine';
+  });
+  protected readonly showResults = computed(() => {
+    const g = this.game();
+    if (!g) return false;
+    return g.phase === 'termine';
   });
   protected readonly mySubmissions = computed<Record<string, Submission>>(() => {
     const g = this.game();

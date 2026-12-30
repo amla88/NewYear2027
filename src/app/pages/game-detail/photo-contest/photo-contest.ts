@@ -26,7 +26,10 @@ export class PhotoContest {
   });
 
   protected readonly entries = computed(() =>
-    this.data.getPhotoEntriesForGame(this.game().id, this.game().phase === 'closed')
+    this.data.getPhotoEntriesForGame(
+      this.game().id,
+      this.game().phase === 'closed' || this.game().phase === 'termine'
+    )
   );
 
   protected readonly totalPhotos = computed(() => this.entries().length);

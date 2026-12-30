@@ -12,8 +12,10 @@
               <span class="badge badge--open">Dépôts ouverts</span>
             } @else if (g.phase === 'voting') {
               <span class="badge badge--warn">Vote ouvert</span>
-            } @else {
+            } @else if (g.phase === 'termine') {
               <span class="badge badge--closed">Terminé</span>
+            } @else {
+              <span class="badge badge--closed">Fermé</span>
             }
           } @else {
             <span class="badge badge--gold">
@@ -21,6 +23,8 @@
             </span>
             @if (g.is_open) {
               <span class="badge badge--open">Ouvert</span>
+            } @else if (g.phase === 'termine') {
+              <span class="badge badge--closed">Terminé</span>
             } @else {
               <span class="badge badge--closed">Fermé</span>
             }
@@ -53,7 +57,7 @@
     } @else if (g.game_type === 'photo') {
       <app-photo-contest [game]="g" />
     } @else {
-      @if (isClosed()) {
+      @if (showResults()) {
         <section class="card stack">
           <h3>Résultats</h3>
           <table class="table">
