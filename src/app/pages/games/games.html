@@ -18,7 +18,7 @@
 
   <div class="stack">
     @for (summary of data.gameSummaries(); track summary.game.id) {
-      <a [routerLink]="['/jeux', summary.game.slug]" class="card game-card" [class.is-closed]="summary.game.phase === 'closed'">
+      <a [routerLink]="['/jeux', summary.game.slug]" class="card game-card" [class.is-closed]="summary.game.phase === 'closed'" (click)="onGameCardClick($event, summary.game)">
         <div class="row row--between">
           <div class="row">
             <span class="game-card__emoji" aria-hidden="true">{{ summary.game.emoji }}</span>

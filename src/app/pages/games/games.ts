@@ -18,4 +18,11 @@ export class Games {
   firstLine(text: string): string {
     return text.split('\n')[0] ?? '';
   }
+
+  onGameCardClick(event: Event, game: { is_open: boolean; phase: string; game_type: string }): void {
+    const closed = game.game_type === 'photo' ? game.phase === 'closed' : !game.is_open;
+    if (closed) {
+      event.preventDefault();
+    }
+  }
 }

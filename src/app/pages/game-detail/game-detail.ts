@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PartyDataService } from '../../core/party-data.service';
+import { Submission } from '../../core/models';
 import { PhotoContest } from './photo-contest/photo-contest';
 import { MovieContest } from './movie-contest/movie-contest';
 
@@ -28,6 +29,23 @@ export class GameDetail implements OnDestroy {
     const g = this.game();
     return g ? this.data.getQuestionsForGame(g.id) : [];
   });
+  protected readonly isClosed = computed(() => {
+    const g = this.game();
+    if (!g) return false;
+    if (g.game_type === 'photo') return g.phase === 'closed';
+    return !g.is_open;
+  });
+  protected readonly mySubmissions = computed<Record<string, Submission>>(() => {
+    const g = this.game();
+    const playerId = this.data.selectedPlayerId();
+    if (!g || !playerId) return {};
+    const result: Record<string, Submission> = {};
+    for (const q of this.questions()) {
+      const sub = this.data.getSubmissionForGame(g, q.id, playerId);
+      if (sub) result[q.id] = sub;
+    }
+    return result;
+  });
   protected readonly descriptionParagraphs = computed(() => {
     const g = this.game();
     if (!g) return [];
@@ -43,7 +61,8 @@ export class GameDetail implements OnDestroy {
   protected readonly saveError = signal<string | null>(null);
 
   constructor() {
-    // Pré-remplit les réponses existantes dès que le jeu ou le joueur change
+    // Pré-remplit les réponses existantes dès que le jeu ou le joueur change,
+    // sans écraser les réponses déjà saisies par le joueur dans cette session.
     effect(() => {
       const g = this.game();
       const playerId = this.data.selectedPlayerId();
@@ -54,13 +73,19 @@ export class GameDetail implements OnDestroy {
       const isTyping = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
       if (isTyping) return;
 
-      const next: Record<string, string> = {};
+      const next: Record<string, string> = { ...this.answers() };
+      let changed = false;
       for (const q of qs) {
+        if (next[q.id] !== undefined && next[q.id].length > 0) continue;
         const existing =
           g && playerId ? this.data.getSubmissionForGame(g, q.id, playerId) : undefined;
-        next[q.id] = existing?.answer ?? '';
+        const value = existing?.answer ?? '';
+        if (next[q.id] !== value) {
+          next[q.id] = value;
+          changed = true;
+        }
       }
-      this.answers.set(next);
+      if (changed) this.answers.set(next);
       this.saveMessage.set(null);
       this.saveError.set(null);
     });
@@ -116,13 +141,9 @@ export class GameDetail implements OnDestroy {
     }
 
     const currentAnswers = this.answers();
-    const missingRequired = this.questions().find(
+    const missingRequired = this.questions().filter(
       (q) => q.required && !(currentAnswers[q.id] ?? '').trim()
     );
-    if (missingRequired) {
-      this.saveError.set(`Merci de répondre à : « ${missingRequired.label} »`);
-      return;
-    }
 
     this.saving.set(true);
     this.saveError.set(null);
@@ -131,9 +152,11 @@ export class GameDetail implements OnDestroy {
     try {
       await this.data.saveAnswers(g, playerId, currentAnswers);
       this.saveMessage.set(
-        g.mode === 'team' && this.data.selectedPlayerTeam()
-          ? `Réponses enregistrées pour l'équipe ${this.data.selectedPlayerTeam()?.name} ! 🎉`
-          : 'Vos réponses sont bien enregistrées ! 🎉'
+        missingRequired.length > 0
+          ? `Réponses enregistrées (partiel). Il vous reste ${missingRequired.length} question(s) obligatoire(s) à compléter.`
+          : g.mode === 'team' && this.data.selectedPlayerTeam()
+            ? `Réponses enregistrées pour l'équipe ${this.data.selectedPlayerTeam()?.name} ! 🎉`
+            : 'Vos réponses sont bien enregistrées ! 🎉'
       );
     } catch (err) {
       this.saveError.set(
