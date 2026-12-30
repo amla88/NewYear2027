@@ -41,7 +41,7 @@ create table if not exists public.games (
   description text not null default '',
   mode text not null default 'individual' check (mode in ('individual', 'team')),
   game_type text not null default 'form' check (game_type in ('form', 'photo', 'movie')),
-  phase text not null default 'open' check (phase in ('open', 'voting', 'closed')),
+  phase text not null default 'open' check (phase in ('open', 'voting', 'closed', 'termine')),
   is_open boolean not null default true,
   sort_order int not null default 0,
   created_at timestamptz not null default now()

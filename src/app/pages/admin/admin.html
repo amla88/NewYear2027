@@ -221,79 +221,35 @@
       @case ('games') {
         <div class="stack">
           @for (summary of data.gameSummaries(); track summary.game.id) {
-            @if (summary.game.game_type === 'photo') {
-              <article class="card stack">
-                <div class="row row--between row--wrap">
-                  <div>
-                    <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
-                    <p class="small muted">
-                      {{ summary.totalSubmissions }} photo(s) ·
-                      {{ data.getPhotoVotesCount(summary.game.id) }} vote(s)
-                    </p>
-                  </div>
-                  <div class="row row--wrap">
-                    @switch (summary.game.phase) {
-                      @case ('open') {
-                        <span class="badge badge--open">Dépôts ouverts</span>
-                      }
-                      @case ('voting') {
-                        <span class="badge badge--warn">Vote ouvert</span>
-                      }
-                      @case ('termine') {
-                        <span class="badge badge--closed">Terminé</span>
-                      }
-                      @default {
-                        <span class="badge badge--closed">Fermé</span>
-                      }
-                    }
-                    <a
-                      [routerLink]="['/admin/game-settings', summary.game.slug]"
-                      class="btn btn--secondary btn--sm"
-                    >
-                      ⚙️ Paramètres
-                    </a>
-                  </div>
-                </div>
-
-                <p class="small muted">
-                  @switch (summary.game.phase) {
-                    @case ('open') {
-                      Les joueurs envoient ou remplacent leur photo. Les autres photos restent cachées.
-                    }
-                    @case ('voting') {
-                      Les photos sont révélées. Chacun vote une fois, pas pour la sienne, et peut changer son choix.
-                    }
-                    @case ('termine') {
-                      Tout est clos. Les résultats et le podium sont visibles par tout le monde.
-                    }
-                    @default {
-                      Le vote est fermé. Le podium est visible par tout le monde.
-                    }
-                  }
-                </p>
-
-                <div class="admin-photos">
-                  @for (item of data.getPhotoEntriesForGame(summary.game.id, true); track item.entry.id) {
-                    <figure class="admin-photo">
-                      <img [src]="item.entry.image_url" [alt]="item.entry.caption || item.player?.name || 'Photo'" />
-                      <figcaption>
-                        {{ item.player?.name || 'Anonyme' }} · {{ item.votesCount }}
-                      </figcaption>
-                    </figure>
-                  } @empty {
-                    <p class="small muted">Aucune photo reçue pour le moment.</p>
-                  }
-                </div>
-              </article>
-            } @else {
-              <div class="card row row--between row--wrap">
+            <article class="card stack">
+              <div class="row row--between row--wrap">
                 <div>
                   <h3 class="lb-name">{{ summary.game.emoji }} {{ summary.game.title }}</h3>
                   <p class="small muted">
-                    {{ summary.totalQuestions }} question(s) · {{ summary.totalSubmissions }} réponse(s) reçue(s)
+                    @if (summary.game.game_type === 'photo') {
+                      {{ summary.totalSubmissions }} photo(s) ·
+                      {{ data.getPhotoVotesCount(summary.game.id) }} vote(s)
+                    } @else {
+                      {{ summary.totalQuestions }} question(s) ·
+                      {{ summary.totalSubmissions }} réponse(s) reçue(s)
+                    }
                   </p>
                 </div>
                 <div class="row row--wrap">
+                  @switch (summary.game.phase) {
+                    @case ('open') {
+                      <span class="badge badge--open">Ouvert</span>
+                    }
+                    @case ('voting') {
+                      <span class="badge badge--warn">Vote</span>
+                    }
+                    @case ('termine') {
+                      <span class="badge badge--closed">Terminé</span>
+                    }
+                    @default {
+                      <span class="badge badge--closed">Fermé</span>
+                    }
+                  }
                   <button
                     type="button"
                     class="btn btn--secondary btn--sm"
@@ -318,7 +274,39 @@
                   }
                 </div>
               </div>
-            }
+
+              <p class="small muted">
+                @switch (summary.game.phase) {
+                  @case ('open') {
+                    Les joueurs peuvent répondre / envoyer leur photo.
+                  }
+                  @case ('voting') {
+                    Vote ouvert : les réponses/photos sont visibles et chacun vote une fois.
+                  }
+                  @case ('termine') {
+                    Terminé : résultats et réponses sont définitivement visibles.
+                  }
+                  @default {
+                    Fermé : aucune action possible, résultats visibles.
+                  }
+                }
+              </p>
+
+              @if (summary.game.game_type === 'photo') {
+                <div class="admin-photos">
+                  @for (item of data.getPhotoEntriesForGame(summary.game.id, true); track item.entry.id) {
+                    <figure class="admin-photo">
+                      <img [src]="item.entry.image_url" [alt]="item.entry.caption || item.player?.name || 'Photo'" />
+                      <figcaption>
+                        {{ item.player?.name || 'Anonyme' }} · {{ item.votesCount }}
+                      </figcaption>
+                    </figure>
+                  } @empty {
+                    <p class="small muted">Aucune photo reçue pour le moment.</p>
+                  }
+                </div>
+              }
+            </article>
           }
         </div>
       }

@@ -12,10 +12,18 @@
           <button
             type="button"
             class="phase-switch__btn"
+            [class.is-active]="selectedPhase() === 'closed'"
+            (click)="setPhase('closed')"
+          >
+            Fermé
+          </button>
+          <button
+            type="button"
+            class="phase-switch__btn"
             [class.is-active]="selectedPhase() === 'open'"
             (click)="setPhase('open')"
           >
-            1. Dépôts
+            Ouvert
           </button>
           <button
             type="button"
@@ -23,27 +31,30 @@
             [class.is-active]="selectedPhase() === 'voting'"
             (click)="setPhase('voting')"
           >
-            2. Vote
+            Vote
           </button>
           <button
             type="button"
             class="phase-switch__btn"
-            [class.is-active]="selectedPhase() === 'closed'"
-            (click)="setPhase('closed')"
+            [class.is-active]="selectedPhase() === 'termine'"
+            (click)="setPhase('termine')"
           >
-            3. Résultats
+            Terminé
           </button>
         </div>
         <p class="small muted">
           @switch (selectedPhase()) {
+            @case ('closed') {
+              Fermé : aucune action possible. Le classement des photos est visible.
+            }
             @case ('open') {
               Les joueurs peuvent proposer un titre pour chaque affiche.
             }
             @case ('voting') {
               Phase de vote / révision des propositions.
             }
-            @case ('closed') {
-              Jeu clôturé. Les résultats sont affichés aux joueurs.
+            @case ('termine') {
+              Terminé : résultats et réponses sont définitivement visibles.
             }
           }
         </p>
