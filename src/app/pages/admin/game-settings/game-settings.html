@@ -97,7 +97,7 @@
             @if (fieldTypeInput() === 'choice') {
               <div class="form-row">
                 <label class="form-label">Choix</label>
-                @for (opt of editOptions; track opt; let i = $index) {
+                @for (opt of editOptions; track $index; let i = $index) {
                   <div class="row row--between row--wrap">
                     <input
                       class="input"
