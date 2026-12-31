@@ -89,7 +89,7 @@ export function createInitialDemoStore(): DemoStore {
         subtitle: '1 photo par joueur · Vote après clôture',
         emoji: '📸',
         description:
-          "Prenez ou importez votre plus belle photo de la soirée !\nVous pouvez la remplacer tant que les dépôts sont ouverts.\nDès que le concours est clôturé, le vote s'ouvre (impossible de voter pour sa propre photo).",
+          "Hollywood à la maison !\nGlissez-vous dans la peau des plus grandes stars du cinéma !\nReproduisez une affiche de film célèbre ou une scène mythique avec les invités et les accessoires disponibles sur place.\nFidélité à l'original, créativité et humour seront au rendez-vous !",
         mode: 'individual',
         game_type: 'photo',
         phase: 'open',
