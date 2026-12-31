@@ -37,6 +37,41 @@ export class Admin {
 
   protected readonly teamColors = ['#e8c670', '#a78bfa', '#38bdf8', '#4ade80', '#fb7185', '#fb923c'];
 
+  protected readonly filteredMovieGuesses = computed(() => {
+    const gameId = this.filterGameId();
+    const playerId = this.filterPlayerId();
+    const teamId = this.filterTeamId();
+    const playersMap = this.data.playersById();
+    const teamsMap = this.data.teamsById();
+    const postersMap = new Map(this.data.moviePosters().map((p) => [p.id, p]));
+    const movieGame = this.data.games().find((g) => g.game_type === 'movie');
+
+    if (!movieGame) return [];
+
+    // Only show if filter is "all" or movie game
+    if (gameId && gameId !== movieGame.id) return [];
+
+    return this.data
+      .movieGuesses()
+      .filter((g) => {
+        if (playerId && g.player_id !== playerId) return false;
+        if (teamId) {
+          const player = playersMap.get(g.player_id);
+          const isTeamMatch = g.team_id === teamId;
+          const playerTeamMatch = player?.team_id === teamId;
+          if (!isTeamMatch && !playerTeamMatch) return false;
+        }
+        return true;
+      })
+      .map((g) => {
+        const player = playersMap.get(g.player_id) ?? null;
+        const team = player?.team_id ? (teamsMap.get(player.team_id) ?? null) : null;
+        const poster = postersMap.get(g.poster_id);
+        return { guess: g, player, team, poster };
+      })
+      .sort((a, b) => (a.player?.name ?? '').localeCompare(b.player?.name ?? ''));
+  });
+
   protected readonly filteredSubmissions = computed(() => {
     const gameId = this.filterGameId();
     const teamId = this.filterTeamId();
@@ -156,6 +191,16 @@ export class Admin {
       this.actionMessage.set('Points de la photo mis à jour.');
     } catch (err) {
       this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la mise à jour des points.');
+    }
+  }
+
+  async onValidateMovieGuess(guessId: string, isCorrect: boolean, points: number | null): Promise<void> {
+    this.actionError.set(null);
+    try {
+      await this.data.validateMovieGuess(guessId, isCorrect, points);
+      this.actionMessage.set(isCorrect ? 'Proposition validée.' : 'Proposition refusée.');
+    } catch (err) {
+      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la validation.');
     }
   }
 
