@@ -121,7 +121,7 @@
                   [id]="'q-' + q.id"
                   class="textarea"
                   [value]="answers()[q.id] || ''"
-                  [disabled]="!g.is_open || saving()"
+                  [disabled]="!g.is_open"
                   (input)="onInput(q.id, $event)"
                   placeholder="Écrivez votre réponse..."
                 ></textarea>
@@ -133,7 +133,7 @@
                   inputmode="numeric"
                   class="input"
                   [value]="answers()[q.id] || ''"
-                  [disabled]="!g.is_open || saving()"
+                  [disabled]="!g.is_open"
                   (input)="onInput(q.id, $event)"
                   placeholder="Ex : 12"
                 />
@@ -145,7 +145,7 @@
                       type="button"
                       class="choice-pill"
                       [class.is-selected]="answers()[q.id] === opt"
-                      [disabled]="!g.is_open || saving()"
+                      [disabled]="!g.is_open"
                       (click)="setAnswer(q.id, opt)"
                     >
                       {{ opt }}
@@ -159,7 +159,7 @@
                   type="text"
                   class="input"
                   [value]="answers()[q.id] || ''"
-                  [disabled]="!g.is_open || saving()"
+                  [disabled]="!g.is_open"
                   (input)="onInput(q.id, $event)"
                   placeholder="Votre réponse..."
                 />
