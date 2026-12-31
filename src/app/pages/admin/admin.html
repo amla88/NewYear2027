@@ -298,7 +298,18 @@
                     <figure class="admin-photo">
                       <img [src]="item.entry.image_url" [alt]="item.entry.caption || item.player?.name || 'Photo'" />
                       <figcaption>
-                        {{ item.player?.name || 'Anonyme' }} · {{ item.votesCount }}
+                        <strong>{{ item.player?.name || 'Anonyme' }}</strong>
+                        <span class="small muted">· {{ item.votesCount }} vote{{ item.votesCount > 1 ? 's' : '' }}</span>
+                        <br />
+                        <label class="small muted">Points admin :</label>
+                        <input
+                          type="number"
+                          class="input select--compact"
+                          min="0"
+                          [value]="item.entry.score ?? 0"
+                          (change)="onPhotoScoreChange(item.entry.id, $event)"
+                          placeholder="0"
+                        />
                       </figcaption>
                     </figure>
                   } @empty {

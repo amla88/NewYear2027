@@ -19,6 +19,10 @@ export class Admin {
   protected readonly pinError = signal<string | null>(null);
   protected readonly activeTab = signal<AdminTab>('responses');
 
+  constructor() {
+    void this.data.loadAll();
+  }
+
   protected readonly filterGameId = signal<string>('');
   protected readonly filterTeamId = signal<string>('');
   protected readonly filterPlayerId = signal<string>('');
@@ -141,6 +145,17 @@ export class Admin {
       this.actionMessage.set(nextOpen ? 'Mini-jeu ouvert.' : 'Mini-jeu fermé.');
     } catch (err) {
       this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.');
+    }
+  }
+
+  async onPhotoScoreChange(entryId: string, event: Event): Promise<void> {
+    const score = Number((event.target as HTMLInputElement).value) || 0;
+    this.actionError.set(null);
+    try {
+      await this.data.updatePhotoScore(entryId, score);
+      this.actionMessage.set('Points de la photo mis à jour.');
+    } catch (err) {
+      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de la mise à jour des points.');
     }
   }
 

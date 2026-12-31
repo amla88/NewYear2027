@@ -22,6 +22,8 @@ export class MovieSettings {
   protected readonly moviePosterTitle = signal<string>('');
   protected readonly moviePosterPoints = signal<number>(1);
 
+  protected readonly editPosterFile = signal<{ posterId: string; file: File } | null>(null);
+
   protected readonly selectedPhase = signal<GamePhase>('open');
 
   constructor() {
@@ -83,8 +85,10 @@ export class MovieSettings {
   }
 
   async onUpdateMoviePoster(posterId: string, year: 2026 | 2027, title: string, points: number): Promise<void> {
+    const file = this.editPosterFile()?.posterId === posterId ? this.editPosterFile()?.file ?? undefined : undefined;
     try {
-      await this.data.updateMoviePoster(posterId, { year, official_title: title.trim(), points });
+      await this.data.updateMoviePoster(posterId, { year, official_title: title.trim(), points }, file);
+      this.editPosterFile.set(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.');
     }
@@ -130,6 +134,12 @@ export class MovieSettings {
     const poster = this.getMoviePoster(posterId);
     if (!poster) return;
     await this.onUpdateMoviePoster(posterId, poster.year, poster.official_title, points);
+  }
+
+  onEditPosterImageFileSelected(posterId: string, event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (!file) return;
+    this.editPosterFile.set({ posterId, file });
   }
 
   guessStatus(guess: { is_correct: boolean | null; points: number | null; posterPoints?: number }): string {

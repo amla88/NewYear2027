@@ -161,9 +161,13 @@ create table if not exists public.photo_entries (
   player_id uuid not null references public.players(id) on delete cascade,
   image_url text not null,
   caption text not null default '',
+  score int not null default 0,
   updated_at timestamptz not null default now(),
   unique (game_id, player_id)
 );
+
+-- Migration douce si la table photo_entries existait déjà sans score
+alter table public.photo_entries add column if not exists score int not null default 0;
 
 create table if not exists public.photo_votes (
   id uuid primary key default gen_random_uuid(),

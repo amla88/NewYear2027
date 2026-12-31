@@ -127,6 +127,12 @@
                 (input)="onEditPosterTitle(poster.id, $event)"
                 placeholder="Titre"
               />
+              <input
+                type="file"
+                accept="image/*"
+                class="input select--compact"
+                (change)="onEditPosterImageFileSelected(poster.id, $event)"
+              />
               <select
                 class="select select--compact"
                 [value]="poster.year"

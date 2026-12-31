@@ -573,6 +573,7 @@ export class PartyDataService {
           image_url: dataUrl,
           caption: cleanCaption,
           updated_at: now,
+          score: store.photoEntries[idx].score ?? null,
         };
         store.photoEntries[idx] = entry;
       } else {
@@ -582,6 +583,7 @@ export class PartyDataService {
           player_id: playerId,
           image_url: dataUrl,
           caption: cleanCaption,
+          score: null,
           updated_at: now,
         };
         store.photoEntries.push(entry);
@@ -879,7 +881,7 @@ export class PartyDataService {
     const formData = new FormData();
     formData.append('game_id', gameId);
     formData.append('player_id', 'admin');
-    formData.append('photo', compressed, 'poster.jpg');
+    formData.append('photo', compressed, `poster_${gameId}_${crypto.randomUUID()}.jpg`);
 
     const response = await fetch('api/photo.php', {
       method: 'POST',
@@ -919,12 +921,40 @@ export class PartyDataService {
 
   async updateMoviePoster(
     posterId: string,
-    updates: { year?: 2026 | 2027; official_title?: string; points?: number }
+    updates: { year?: 2026 | 2027; official_title?: string; points?: number; image_url?: string },
+    file?: File
   ): Promise<void> {
+    let finalUpdates = { ...updates };
+
+    if (file) {
+      const compressed = await this.compressImage(file);
+      const formData = new FormData();
+      formData.append('game_id', this.moviePosters().find((p) => p.id === posterId)?.game_id || '');
+      formData.append('player_id', 'admin');
+      formData.append('photo', compressed, `poster_${crypto.randomUUID()}.jpg`);
+
+      const response = await fetch('api/photo.php', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        url?: string;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !payload?.ok || !payload.url) {
+        throw new Error(payload?.error || "Échec de l'envoi de l'image sur le serveur Ionos.");
+      }
+
+      finalUpdates.image_url = payload.url;
+    }
+
     if (this.isDemoMode || !this.supabase) {
       this.moviePosters.set(
         this.moviePosters().map((p) =>
-          p.id === posterId ? { ...p, ...updates } : p
+          p.id === posterId ? { ...p, ...finalUpdates } : p
         )
       );
       return;
@@ -932,13 +962,13 @@ export class PartyDataService {
 
     const { error } = await this.supabase
       .from('movie_posters')
-      .update(updates)
+      .update(finalUpdates)
       .eq('id', posterId);
 
     if (error) throw new Error(error.message);
     this.moviePosters.set(
       this.moviePosters().map((p) =>
-        p.id === posterId ? { ...p, ...updates } : p
+        p.id === posterId ? { ...p, ...finalUpdates } : p
       )
     );
   }
@@ -1071,6 +1101,28 @@ export class PartyDataService {
     if (error) throw new Error(error.message);
     this.submissions.set(
       this.submissions().map((s) => (s.id === submissionId ? { ...s, score } : s))
+    );
+  }
+
+  async updatePhotoScore(entryId: string, score: number | null): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.photoEntries = store.photoEntries.map((e) =>
+        e.id === entryId ? { ...e, score } : e
+      );
+      this.writeDemoStore(store);
+      this.photoEntries.set([...store.photoEntries]);
+      return;
+    }
+
+    const { error } = await this.supabase
+      .from('photo_entries')
+      .update({ score })
+      .eq('id', entryId);
+
+    if (error) throw new Error(error.message);
+    this.photoEntries.set(
+      this.photoEntries().map((e) => (e.id === entryId ? { ...e, score } : e))
     );
   }
 

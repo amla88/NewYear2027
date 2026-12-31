@@ -62,6 +62,7 @@ export interface PhotoEntry {
   player_id: string;
   image_url: string;
   caption: string;
+  score: number | null;
   updated_at: string;
 }
 
