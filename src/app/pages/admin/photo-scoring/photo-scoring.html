@@ -1,0 +1,60 @@
+<div class="page page--wide">
+  <header class="row row--between row--wrap">
+    <div>
+      <a routerLink="/admin" class="back-link">‹ Retour Administration</a>
+      @if (game(); as g) {
+        <h1 class="font-display page-title">{{ g.emoji }} {{ g.title }}</h1>
+        <p class="small muted">Attribuez des points à chaque photo reçue.</p>
+      }
+    </div>
+    <button type="button" class="btn btn--secondary" (click)="goBack()">
+      Retour liste jeux
+    </button>
+  </header>
+
+  @if (actionError(); as err) {
+    <div class="alert alert--danger">
+      <span>⚠️</span>
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  @if (actionMessage(); as msg) {
+    <div class="alert alert--success">
+      <span>✅</span>
+      <span>{{ msg }}</span>
+    </div>
+  }
+
+  @if (!game()) {
+    <div class="card muted small">Concours photo introuvable.</div>
+  } @else if (entries().length === 0) {
+    <div class="card muted small">Aucune photo reçue pour le moment.</div>
+  } @else {
+    <div class="photo-scoring-grid">
+      @for (item of entries(); track item.entry.id) {
+        <article class="card photo-score-card">
+          <div class="photo-preview">
+            <img [src]="item.entry.image_url" [alt]="item.entry.caption || item.player?.name || 'Photo'" />
+          </div>
+          <div class="photo-info">
+            <p class="photo-name">{{ item.player?.name || 'Anonyme' }}</p>
+            <p class="photo-meta small muted">
+              {{ item.votesCount }} vote{{ item.votesCount > 1 ? 's' : '' }}
+            </p>
+            <div class="score-control">
+              <label class="small muted">Points</label>
+              <input
+                type="number"
+                class="input score-input"
+                min="0"
+                [value]="item.entry.score ?? 0"
+                (change)="onScoreChange(item.entry.id, $event)"
+              />
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>

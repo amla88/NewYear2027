@@ -250,6 +250,14 @@
                       <span class="badge badge--closed">Fermé</span>
                     }
                   }
+                  @if (summary.game.game_type === 'photo') {
+                    <a
+                      [routerLink]="['/admin/photo-scoring', summary.game.slug]"
+                      class="btn btn--secondary btn--sm"
+                    >
+                      🖼️ Noter les photos
+                    </a>
+                  }
                   <button
                     type="button"
                     class="btn btn--secondary btn--sm"

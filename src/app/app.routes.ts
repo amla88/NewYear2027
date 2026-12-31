@@ -35,6 +35,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/admin/game-settings/game-settings').then((m) => m.GameSettings),
   },
   {
+    path: 'admin/photo-scoring/:slug',
+    loadComponent: () => import('./pages/admin/photo-scoring/photo-scoring').then((m) => m.PhotoScoring),
+  },
+  {
     path: '**',
     redirectTo: '',
   },
