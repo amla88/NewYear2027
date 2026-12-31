@@ -18,6 +18,7 @@ export class GameDetail implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly slug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug') ?? '')),
@@ -109,6 +110,10 @@ export class GameDetail implements OnDestroy {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
   }
 
   getTeamName(teamId: string | null): string | null {
@@ -123,6 +128,7 @@ export class GameDetail implements OnDestroy {
   setAnswer(questionId: string, value: string): void {
     this.answers.update((prev) => ({ ...prev, [questionId]: value }));
     if (this.saveMessage()) this.saveMessage.set(null);
+    this.scheduleSave();
   }
 
   onInput(questionId: string, event: Event): void {
@@ -130,38 +136,32 @@ export class GameDetail implements OnDestroy {
     this.setAnswer(questionId, el.value);
   }
 
-  async onSubmit(event: Event): Promise<void> {
-    event.preventDefault();
+  private scheduleSave(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.saveAnswersNow();
+    }, 800);
+  }
+
+  private async saveAnswersNow(): Promise<void> {
     const g = this.game();
     const playerId = this.data.selectedPlayerId();
 
-    if (!g) return;
-    if (!playerId) {
-      this.saveError.set('Sélectionnez d’abord votre joueur ou votre équipe.');
-      return;
-    }
-    if (!g.is_open) {
-      this.saveError.set('Ce mini-jeu est actuellement fermé.');
-      return;
-    }
+    if (!g || !playerId) return;
+    if (!g.is_open) return;
 
     const currentAnswers = this.answers();
-    const missingRequired = this.questions().filter(
-      (q) => q.required && !(currentAnswers[q.id] ?? '').trim()
-    );
 
     this.saving.set(true);
     this.saveError.set(null);
-    this.saveMessage.set(null);
 
     try {
       await this.data.saveAnswers(g, playerId, currentAnswers);
       this.saveMessage.set(
-        missingRequired.length > 0
-          ? `Réponses enregistrées (partiel). Il vous reste ${missingRequired.length} question(s) obligatoire(s) à compléter.`
-          : g.mode === 'team' && this.data.selectedPlayerTeam()
-            ? `Réponses enregistrées pour l'équipe ${this.data.selectedPlayerTeam()?.name} ! 🎉`
-            : 'Vos réponses sont bien enregistrées ! 🎉'
+        g.mode === 'team' && this.data.selectedPlayerTeam()
+          ? `Réponses enregistrées pour l'équipe ${this.data.selectedPlayerTeam()?.name} ! 🎉`
+          : 'Réponses enregistrées automatiquement ! ✅'
       );
     } catch (err) {
       this.saveError.set(
@@ -170,5 +170,14 @@ export class GameDetail implements OnDestroy {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  async onSubmit(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    await this.saveAnswersNow();
   }
 }
