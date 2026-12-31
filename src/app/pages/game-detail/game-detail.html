@@ -97,6 +97,45 @@
             </tbody>
           </table>
         </section>
+      } @else if (g?.game_type === 'action') {
+        @if (myAction(); as action) {
+          <section class="card stack">
+            <h3>Votre défi personnel</h3>
+            <div class="challenge-text">{{ action.action_text }}</div>
+            <span class="badge badge--gold">{{ action.points }} pt{{ action.points > 1 ? 's' : '' }}</span>
+            <p class="small muted">
+              @if (action.is_validated === true) {
+                Défi déjà validé ! ✅
+              } @else if (action.is_validated === false) {
+                Défi annulé. ❌
+              } @else {
+                Réalisez ce défi pendant la soirée, puis faites-le valider ici.
+              }
+            </p>
+            <div class="row row--between row--wrap">
+              <button
+                type="button"
+                class="btn btn--primary"
+                [disabled]="action.is_validated === true || saving()"
+                (click)="validateAction(true)"
+              >
+                ✅ Valider le défi
+              </button>
+              <button
+                type="button"
+                class="btn btn--secondary"
+                [disabled]="action.is_validated === false || saving()"
+                (click)="validateAction(false)"
+              >
+                ❌ Annuler
+              </button>
+            </div>
+          </section>
+        } @else {
+          <div class="card muted small">
+            Aucun défi ne vous a été attribué pour le moment. Demandez à l'organisateur de vous en assigner un.
+          </div>
+        }
       } @else {
         <form class="stack" (submit)="onSubmit($event)">
         @for (q of questions(); track q.id; let i = $index) {

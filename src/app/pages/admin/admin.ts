@@ -159,6 +159,17 @@ export class Admin {
     }
   }
 
+  async assignActions(gameId: string): Promise<void> {
+    this.actionError.set(null);
+    try {
+      await this.data.assignActionsToPlayers(gameId);
+      const count = this.data.getPlayerActionsForGame(gameId).length;
+      this.actionMessage.set(`${count} défi(s) attribué(s) aux joueurs.`);
+    } catch (err) {
+      this.actionError.set(err instanceof Error ? err.message : 'Erreur lors de l\'attribution des défis.');
+    }
+  }
+
   async setGameMode(gameId: string, mode: GameMode): Promise<void> {
     this.actionError.set(null);
     try {

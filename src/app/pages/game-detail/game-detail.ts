@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PartyDataService } from '../../core/party-data.service';
-import { Submission } from '../../core/models';
+import { PlayerAction, Submission } from '../../core/models';
 import { PhotoContest } from './photo-contest/photo-contest';
 import { MovieContest } from './movie-contest/movie-contest';
 
@@ -51,6 +51,12 @@ export class GameDetail implements OnDestroy {
       if (sub) result[q.id] = sub;
     }
     return result;
+  });
+  protected readonly myAction = computed<PlayerAction | undefined>(() => {
+    const g = this.game();
+    const playerId = this.data.selectedPlayerId();
+    if (!g || !playerId) return undefined;
+    return this.data.getPlayerActionForGame(g.id, playerId);
   });
   protected readonly descriptionParagraphs = computed(() => {
     const g = this.game();
@@ -179,5 +185,24 @@ export class GameDetail implements OnDestroy {
       this.saveTimer = null;
     }
     await this.saveAnswersNow();
+  }
+
+  async validateAction(isValidated: boolean): Promise<void> {
+    const action = this.myAction();
+    if (!action) return;
+    this.saving.set(true);
+    this.saveError.set(null);
+    try {
+      await this.data.validatePlayerAction(action.id, isValidated);
+      this.saveMessage.set(
+        isValidated
+          ? 'Défi validé ! 5 points remportés. 🎯'
+          : 'Défi annulé.'
+      );
+    } catch (err) {
+      this.saveError.set(err instanceof Error ? err.message : "Impossible de mettre à jour le défi.");
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

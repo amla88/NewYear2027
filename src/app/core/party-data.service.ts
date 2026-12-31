@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
-import { createInitialDemoStore, DemoStore } from './demo-data';
+import { createInitialDemoStore, DemoStore, ACTION_CHALLENGES } from './demo-data';
 import {
   Game,
   GameMode,
@@ -18,6 +18,7 @@ import {
   PhotoEntrySummary,
   PhotoVote,
   Player,
+  PlayerAction,
   PlayerLeaderboardRow,
   Submission,
   Team,
@@ -45,6 +46,7 @@ export class PartyDataService {
   readonly photoVotes = signal<PhotoVote[]>([]);
   readonly moviePosters = signal<MoviePoster[]>([]);
   readonly movieGuesses = signal<MovieGuess[]>([]);
+  readonly playerActions = signal<PlayerAction[]>([]);
   readonly infoPages = signal<InfoPage[]>([]);
 
   readonly loading = signal<boolean>(false);
@@ -149,6 +151,7 @@ export class PartyDataService {
     const allQuestions = this.questions();
     const allSubmissions = this.submissions();
     const allPhotoEntries = this.photoEntries();
+    const allPlayerActions = this.playerActions();
 
     return this.games().map((game) => {
       if (game.game_type === 'photo') {
@@ -159,6 +162,19 @@ export class PartyDataService {
           totalQuestions: 1,
           answeredCount: hasSubmitted ? 1 : 0,
           totalSubmissions: entries.length,
+        };
+      }
+
+      if (game.game_type === 'action') {
+        const actions = allPlayerActions.filter((a) => a.game_id === game.id);
+        const hasValidated = player
+          ? actions.some((a) => a.player_id === player.id && a.is_validated === true)
+          : false;
+        return {
+          game,
+          totalQuestions: 1,
+          answeredCount: hasValidated ? 1 : 0,
+          totalSubmissions: actions.length,
         };
       }
 
@@ -401,6 +417,7 @@ export class PartyDataService {
         this.photoVotes.set(store.photoVotes);
         this.moviePosters.set(store.moviePosters ?? []);
         this.movieGuesses.set(store.movieGuesses ?? []);
+        this.playerActions.set(store.playerActions ?? []);
         this.infoPages.set(store.infoPages);
       } else {
         const [
@@ -413,6 +430,7 @@ export class PartyDataService {
           photoVotesRes,
           moviePostersRes,
           movieGuessesRes,
+          playerActionsRes,
           infoRes,
         ] = await Promise.all([
           this.supabase.from('teams').select('*').order('sort_order').order('name'),
@@ -424,6 +442,7 @@ export class PartyDataService {
           this.supabase.from('photo_votes').select('*'),
           this.supabase.from('movie_posters').select('*').order('sort_order'),
           this.supabase.from('movie_guesses').select('*').order('updated_at', { ascending: false }),
+          this.supabase.from('player_actions').select('*'),
           this.supabase.from('info_pages').select('*').order('sort_order'),
         ]);
 
@@ -437,6 +456,7 @@ export class PartyDataService {
           photoVotesRes.error ||
           moviePostersRes.error ||
           movieGuessesRes.error ||
+          playerActionsRes.error ||
           infoRes.error;
 
         if (firstError) {
@@ -458,6 +478,7 @@ export class PartyDataService {
         this.photoVotes.set((photoVotesRes.data ?? []) as PhotoVote[]);
         this.moviePosters.set((moviePostersRes.data ?? []) as MoviePoster[]);
         this.movieGuesses.set((movieGuessesRes.data ?? []) as MovieGuess[]);
+        this.playerActions.set((playerActionsRes.data ?? []) as PlayerAction[]);
         this.infoPages.set((infoRes.data ?? []) as InfoPage[]);
       }
 
@@ -984,6 +1005,74 @@ export class PartyDataService {
     if (error) throw new Error(error.message);
     this.moviePosters.set(this.moviePosters().filter((p) => p.id !== posterId));
     this.movieGuesses.set(this.movieGuesses().filter((g) => g.poster_id !== posterId));
+  }
+
+  getPlayerActionForGame(gameId: string, playerId: string): PlayerAction | undefined {
+    return this.playerActions().find(
+      (a) => a.game_id === gameId && a.player_id === playerId
+    );
+  }
+
+  getPlayerActionsForGame(gameId: string): PlayerAction[] {
+    return this.playerActions().filter((a) => a.game_id === gameId);
+  }
+
+  async assignActionsToPlayers(gameId: string): Promise<void> {
+    const game = this.games().find((g) => g.id === gameId);
+    if (!game || game.game_type !== 'action') throw new Error('Jeu d\'action introuvable.');
+
+    const players = this.players();
+    const existing = this.getPlayerActionsForGame(gameId);
+    const playersWithAction = new Set(existing.map((a) => a.player_id));
+    const playersWithoutAction = players.filter((p) => !playersWithAction.has(p.id));
+
+    if (playersWithoutAction.length === 0) return;
+
+    const challenges = [...ACTION_CHALLENGES].sort(() => Math.random() - 0.5);
+    const now = new Date().toISOString();
+
+    const actions: PlayerAction[] = playersWithoutAction.map((p, i) => ({
+      id: crypto.randomUUID(),
+      game_id: gameId,
+      player_id: p.id,
+      action_text: challenges[i % challenges.length],
+      points: 5,
+      is_validated: null,
+      updated_at: now,
+    }));
+
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.playerActions = [...store.playerActions, ...actions];
+      this.writeDemoStore(store);
+      this.playerActions.set([...store.playerActions]);
+      return;
+    }
+
+    const { error } = await this.supabase.from('player_actions').insert(actions);
+    if (error) throw new Error(error.message);
+    this.playerActions.set([...this.playerActions(), ...actions]);
+  }
+
+  async validatePlayerAction(actionId: string, isValidated: boolean): Promise<void> {
+    if (this.isDemoMode || !this.supabase) {
+      const store = this.readDemoStore();
+      store.playerActions = store.playerActions.map((a) =>
+        a.id === actionId ? { ...a, is_validated: isValidated } : a
+      );
+      this.writeDemoStore(store);
+      this.playerActions.set([...store.playerActions]);
+      return;
+    }
+
+    const { error } = await this.supabase
+      .from('player_actions')
+      .update({ is_validated: isValidated })
+      .eq('id', actionId);
+    if (error) throw new Error(error.message);
+    this.playerActions.set(
+      this.playerActions().map((a) => (a.id === actionId ? { ...a, is_validated: isValidated } : a))
+    );
   }
 
   async toggleGameOpen(gameId: string, isOpen: boolean): Promise<void> {

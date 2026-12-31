@@ -66,3 +66,16 @@
   text-align: center;
   margin-top: -4px;
 }
+
+.challenge-text {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}

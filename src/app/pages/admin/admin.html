@@ -258,6 +258,15 @@
                       🖼️ Noter les photos
                     </a>
                   }
+                  @if (summary.game.game_type === 'action') {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="assignActions(summary.game.id)"
+                    >
+                      🎯 Attribuer les défis
+                    </button>
+                  }
                   <button
                     type="button"
                     class="btn btn--secondary btn--sm"

@@ -4,12 +4,40 @@ import {
   InfoPage,
   MovieGuess,
   MoviePoster,
+  PlayerAction,
   PhotoEntry,
   PhotoVote,
   Player,
   Submission,
   Team,
 } from './models';
+
+export const ACTION_CHALLENGES: string[] = [
+  'Réussis à faire applaudir au moins six personnes sans leur expliquer pourquoi.',
+  'Fais croire à trois personnes que tu envisages de participer à une émission de téléréalité en 2027.',
+  'Convaincs quelqu’un de te faire un massage des épaules.',
+  'Place le mot « ornithorynque » dans trois conversations différentes.',
+  'Fais chanter « Joyeux anniversaire » à au moins quatre personnes alors que ce n’est l’anniversaire de personne.',
+  'Obtiens une photo avec cinq invités qui prennent tous une expression de surprise.',
+  'Convaincs deux personnes de faire une démonstration de danse ensemble.',
+  'Fais-toi servir un verre par trois personnes différentes au cours de la soirée.',
+  'Lance un débat très sérieux sur la meilleure façon de manger une frite. Fais participer au moins quatre personnes.',
+  'Réussis à échanger un accessoire vestimentaire avec un autre invité pendant au moins dix minutes.',
+  'Fais imiter un animal à trois personnes différentes.',
+  'Convaincs quelqu’un que tu as décidé d’apprendre un instrument improbable en 2027, comme la cornemuse.',
+  'Fais en sorte que trois personnes disent « Tu es sérieux ? » au cours de conversations avec toi.',
+  'Réussis à faire porter une serviette de table sur la tête à deux invités.',
+  'Obtiens trois compliments sur tes chaussures sans demander directement ce qu’on en pense.',
+  'Fais raconter une blague à trois personnes différentes.',
+  'Convaincs quatre personnes de trinquer à quelque chose de complètement absurde.',
+  'Fais croire à quelqu’un que tu connais une technique révolutionnaire pour éviter la gueule de bois… qui consiste à dormir avec des chaussettes dépareillées. Révèle la blague ensuite.',
+  'Réussis à faire prononcer le mot « cacahuète » à cinq invités différents.',
+  'Fais-toi appeler « Votre Majesté » par deux personnes.',
+  'Convaincs trois invités de faire une photo comme s’ils étaient les membres d’un groupe de rock.',
+  'Fais en sorte que quelqu’un te demande spontanément si tu as trop bu, sans boire davantage.',
+  'Convaincs quelqu’un de te raconter sa pire honte ou sa plus grosse gaffe.',
+  'Lance une ola réunissant au moins douze personnes.',
+];
 
 export interface DemoStore {
   teams: Team[];
@@ -21,6 +49,7 @@ export interface DemoStore {
   photoVotes: PhotoVote[];
   moviePosters: MoviePoster[];
   movieGuesses: MovieGuess[];
+  playerActions: PlayerAction[];
   infoPages: InfoPage[];
 }
 
@@ -109,6 +138,20 @@ export function createInitialDemoStore(): DemoStore {
         phase: 'open',
         is_open: true,
         sort_order: 5,
+      },
+      {
+        id: 'g-6',
+        slug: 'actions-soiree',
+        title: 'Défis de Soirée',
+        subtitle: 'Individuel · 1 défi personnalisé · 5 pts',
+        emoji: '🎯',
+        description:
+          "L'organisateur vous attribue un défi personnel à réaliser pendant la soirée.\nRéalisez-le et faites-le valider pour remporter 5 points.\nChaque joueur reçoit un défi différent.",
+        mode: 'individual',
+        game_type: 'action',
+        phase: 'open',
+        is_open: true,
+        sort_order: 6,
       },
     ],
     questions: [
@@ -202,6 +245,7 @@ export function createInitialDemoStore(): DemoStore {
     photoVotes: [],
     moviePosters: [],
     movieGuesses: [],
+    playerActions: [],
     infoPages: [
       {
         id: 'i-1',

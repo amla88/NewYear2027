@@ -1,6 +1,6 @@
 export type QuestionFieldType = 'short_text' | 'long_text' | 'choice' | 'number';
 export type GameMode = 'individual' | 'team';
-export type GameType = 'form' | 'photo' | 'movie';
+export type GameType = 'form' | 'photo' | 'movie' | 'action';
 export type GamePhase = 'open' | 'voting' | 'closed' | 'termine';
 
 export interface Team {
@@ -151,4 +151,14 @@ export interface MovieGuessReview {
 export interface MovieGuessWithPlayer extends MovieGuess {
   player: Player | null;
   team: Team | null;
+}
+
+export interface PlayerAction {
+  id: string;
+  game_id: string;
+  player_id: string;
+  action_text: string;
+  points: number;
+  is_validated: boolean | null;
+  updated_at: string;
 }

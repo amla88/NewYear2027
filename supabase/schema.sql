@@ -40,7 +40,7 @@ create table if not exists public.games (
   emoji text not null default '🎉',
   description text not null default '',
   mode text not null default 'individual' check (mode in ('individual', 'team')),
-  game_type text not null default 'form' check (game_type in ('form', 'photo', 'movie')),
+  game_type text not null default 'form' check (game_type in ('form', 'photo', 'movie', 'action')),
   phase text not null default 'open' check (phase in ('open', 'voting', 'closed', 'termine')),
   is_open boolean not null default true,
   sort_order int not null default 0,
@@ -182,6 +182,20 @@ create index if not exists idx_photo_entries_game on public.photo_entries(game_i
 create index if not exists idx_photo_votes_game on public.photo_votes(game_id);
 create index if not exists idx_photo_votes_entry on public.photo_votes(entry_id);
 
+create table if not exists public.player_actions (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references public.games(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  action_text text not null,
+  points int not null default 5,
+  is_validated boolean null,
+  updated_at timestamptz not null default now(),
+  unique (game_id, player_id)
+);
+
+create index if not exists idx_player_actions_game on public.player_actions(game_id);
+create index if not exists idx_player_actions_player on public.player_actions(player_id);
+
 drop trigger if exists trg_photo_entries_updated_at on public.photo_entries;
 create trigger trg_photo_entries_updated_at
   before update on public.photo_entries
@@ -259,3 +273,8 @@ create policy "anon_all_submissions" on public.submissions for all to anon using
 
 drop policy if exists "anon_all_info_pages" on public.info_pages;
 create policy "anon_all_info_pages" on public.info_pages for all to anon using (true) with check (true);
+
+alter table public.player_actions enable row level security;
+
+drop policy if exists "anon_all_player_actions" on public.player_actions;
+create policy "anon_all_player_actions" on public.player_actions for all to anon using (true) with check (true);
