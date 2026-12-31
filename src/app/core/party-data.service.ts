@@ -28,7 +28,7 @@ import {
 const STORAGE_PLAYER_KEY = 'ny2027_selected_player_id';
 const STORAGE_PLAYER_AT_KEY = 'ny2027_selected_player_at';
 const STORAGE_ADMIN_KEY = 'ny2027_admin_unlocked';
-const STORAGE_DEMO_KEY = 'ny2027_demo_store_v3';
+const STORAGE_DEMO_KEY = 'ny2027_demo_store_v4';
 
 const PLAYER_SELECTION_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
