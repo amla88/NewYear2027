@@ -81,3 +81,37 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+
+.video-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-decoration: none;
+  color: inherit;
+  border-color: var(--gold, #e8c670);
+  background: linear-gradient(135deg, var(--gold-soft, rgba(232, 198, 112, 0.16)), transparent);
+
+  &:active {
+    transform: scale(0.995);
+  }
+}
+
+.video-link__icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.video-link__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.video-link__arrow {
+  font-size: 18px;
+  color: var(--gold-strong, #e8c670);
+  flex-shrink: 0;
+}
