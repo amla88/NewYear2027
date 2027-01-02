@@ -108,6 +108,22 @@ export interface TeamLeaderboardRow {
   answeredCount: number;
 }
 
+export interface LeaderboardGameBreakdown {
+  gameId: string;
+  gameTitle: string;
+  emoji: string;
+  points: number;
+  scope: 'individual' | 'team';
+}
+
+export interface PlayerLeaderboardDetail extends PlayerLeaderboardRow {
+  breakdown: LeaderboardGameBreakdown[];
+}
+
+export interface TeamLeaderboardDetail extends TeamLeaderboardRow {
+  breakdown: LeaderboardGameBreakdown[];
+}
+
 export interface GameSummary {
   game: Game;
   totalQuestions: number;

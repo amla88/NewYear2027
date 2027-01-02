@@ -107,7 +107,7 @@
                 <option [value]="p.id">{{ p.name }}</option>
               }
             </select>
-            <button type="button" class="btn btn--secondary btn--sm" (click)="data.exportSubmissionsCsv()" [disabled]="data.submissions().length === 0">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="data.exportSubmissionsCsv()" [disabled]="!(data.submissions().length || data.photoEntries().length || data.movieGuesses().length || data.playerActions().length)">
               ⬇ CSV
             </button>
           </div>

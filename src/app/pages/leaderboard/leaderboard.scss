@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+.leaderboard-row {
+  padding: 1rem 1.1rem;
+}
+
+.leaderboard-row__head {
+  align-items: flex-start;
+}
+
+.rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--gold, #e8c670);
+  color: #1a1a1a;
+  font-weight: 700;
+  flex: none;
+}
+
+.lb-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.lb-score {
+  flex: none;
+}
+
+.team-tag {
+  font-weight: 500;
+}
+
+.breakdown {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.breakdown__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+}
+
+.breakdown__emoji {
+  flex: none;
+  width: 1.4rem;
+  text-align: center;
+}
+
+.breakdown__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdown__points {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .leaderboard-row__head {
+    align-items: stretch;
+  }
+
+  .lb-score {
+    align-self: center;
+  }
+}

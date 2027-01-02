@@ -18,6 +18,10 @@ export const routes: Routes = [
     canActivate: [playerRequiredGuard],
   },
   {
+    path: 'classement',
+    loadComponent: () => import('./pages/leaderboard/leaderboard').then((m) => m.Leaderboard),
+  },
+  {
     path: 'infos',
     loadComponent: () => import('./pages/infos/infos').then((m) => m.Infos),
     canActivate: [playerRequiredGuard],

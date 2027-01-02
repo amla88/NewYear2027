@@ -1,0 +1,98 @@
+<div class="page">
+  <header class="row row--between">
+    <div>
+      <h1 class="font-display page-title">Classement</h1>
+      <p class="small muted">Classement final des joueurs et des équipes, avec le détail des points par jeu.</p>
+    </div>
+    <a routerLink="/" class="btn btn--secondary btn--sm">← Accueil</a>
+  </header>
+
+  @if (data.loading() && data.players().length === 0) {
+    <div class="card muted small">Chargement du classement...</div>
+  } @else {
+    <h2 class="section-title">Classement des joueurs</h2>
+
+    @if (data.playerLeaderboardByGame().length === 0) {
+      <div class="card muted small">Aucun score pour le moment.</div>
+    } @else {
+      <div class="stack">
+        @for (row of data.playerLeaderboardByGame(); track row.player.id; let i = $index) {
+          <article class="card leaderboard-row">
+            <div class="row row--between leaderboard-row__head">
+              <div class="row">
+                <span class="rank">{{ i + 1 }}</span>
+                <div>
+                  <p class="lb-name">
+                    {{ row.player.name }}
+                    @if (row.team) {
+                      <span class="team-tag" [style.color]="row.team.color || 'var(--gold)'">
+                        · {{ row.team.name }}
+                      </span>
+                    }
+                  </p>
+                  <p class="small muted">
+                    {{ row.individualScore }} solo · {{ row.teamSharedScore }} équipe
+                  </p>
+                </div>
+              </div>
+              <span class="badge badge--gold lb-score">{{ formatPoints(row.totalScore) }}</span>
+            </div>
+
+            <ul class="breakdown">
+              @for (entry of row.breakdown; track entry.gameId) {
+                <li class="breakdown__item">
+                  <span class="breakdown__emoji" aria-hidden="true">{{ entry.emoji }}</span>
+                  <span class="breakdown__label">{{ entry.gameTitle }}</span>
+                  <span class="badge" [class.badge--gold]="entry.scope === 'team'">
+                    {{ entry.scope === 'team' ? 'Équipe' : 'Solo' }}
+                  </span>
+                  <span class="breakdown__points">{{ formatPoints(entry.points) }}</span>
+                </li>
+              } @empty {
+                <li class="small muted">Aucun point enregistré.</li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    }
+
+    <h2 class="section-title">Classement des équipes</h2>
+
+    @if (data.teamLeaderboardByGame().length === 0) {
+      <div class="card muted small">Aucune équipe pour le moment.</div>
+    } @else {
+      <div class="stack">
+        @for (row of data.teamLeaderboardByGame(); track row.team.id; let i = $index) {
+          <article class="card leaderboard-row">
+            <div class="row row--between leaderboard-row__head">
+              <div class="row">
+                <span class="rank">{{ i + 1 }}</span>
+                <div>
+                  <p class="lb-name" [style.color]="row.team.color || 'var(--text)'">{{ row.team.name }}</p>
+                  <p class="small muted">{{ row.memberCount }} joueur(s)</p>
+                </div>
+              </div>
+              <span class="badge badge--gold lb-score">{{ formatPoints(row.totalScore) }}</span>
+            </div>
+
+            <ul class="breakdown">
+              @for (entry of row.breakdown; track entry.gameId) {
+                <li class="breakdown__item">
+                  <span class="breakdown__emoji" aria-hidden="true">{{ entry.emoji }}</span>
+                  <span class="breakdown__label">{{ entry.gameTitle }}</span>
+                  <span class="badge" [class.badge--gold]="entry.scope === 'team'">
+                    {{ entry.scope === 'team' ? 'Équipe' : 'Solo' }}
+                  </span>
+                  <span class="breakdown__points">{{ formatPoints(entry.points) }}</span>
+                </li>
+              } @empty {
+                <li class="small muted">Aucun point enregistré.</li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    }
+  }
+</div>

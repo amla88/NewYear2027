@@ -9,6 +9,7 @@ import {
   GameQuestion,
   GameSummary,
   InfoPage,
+  LeaderboardGameBreakdown,
   MovieGuess,
   MovieGuessReview,
   MovieGuessWithPlayer,
@@ -19,9 +20,11 @@ import {
   PhotoVote,
   Player,
   PlayerAction,
+  PlayerLeaderboardDetail,
   PlayerLeaderboardRow,
   Submission,
   Team,
+  TeamLeaderboardDetail,
   TeamLeaderboardRow,
 } from './models';
 
@@ -267,6 +270,179 @@ export class PartyDataService {
           b.totalScore - a.totalScore ||
           b.answeredCount - a.answeredCount ||
           a.player.name.localeCompare(b.player.name)
+      );
+  });
+
+  readonly playerLeaderboardByGame = computed<PlayerLeaderboardDetail[]>(() => {
+    const players = this.players();
+    const gamesMap = new Map(this.games().map((g) => [g.id, g]));
+    const movieGameId = this.games().find((g) => g.game_type === 'movie')?.id ?? '';
+
+    const perPlayer = new Map<string, Map<string, { points: number; scope: 'individual' | 'team' }>>();
+    const bucket = (playerId: string, gameId: string, scope: 'individual' | 'team', points: number) => {
+      if (!perPlayer.has(playerId)) perPlayer.set(playerId, new Map());
+      const map = perPlayer.get(playerId)!;
+      const current = map.get(gameId) ?? { points: 0, scope };
+      current.points += points;
+      current.scope = scope;
+      map.set(gameId, current);
+    };
+    const addToTeam = (teamId: string, gameId: string, scope: 'individual' | 'team', points: number) => {
+      for (const player of players) {
+        if (player.team_id === teamId) bucket(player.id, gameId, scope, points);
+      }
+    };
+
+    for (const sub of this.submissions()) {
+      const isTeam = sub.participant_key.startsWith('team:') && sub.team_id !== null;
+      if (isTeam && sub.team_id) addToTeam(sub.team_id, sub.game_id, 'team', sub.score ?? 0);
+      else if (sub.player_id) bucket(sub.player_id, sub.game_id, 'individual', sub.score ?? 0);
+    }
+
+    for (const entry of this.photoEntries()) {
+      bucket(entry.player_id, entry.game_id, 'individual', entry.score ?? 0);
+    }
+
+    for (const guess of this.movieGuesses()) {
+      if (guess.is_correct !== true) continue;
+      if (guess.participant_key.startsWith('team:') && guess.team_id)
+        addToTeam(guess.team_id, movieGameId, 'team', guess.points ?? 0);
+      else if (guess.player_id) bucket(guess.player_id, movieGameId, 'individual', guess.points ?? 0);
+    }
+
+    for (const action of this.playerActions()) {
+      if (action.is_validated !== true) continue;
+      bucket(action.player_id, action.game_id, 'individual', action.points ?? 0);
+    }
+
+    return players
+      .map((player) => {
+        const breakdown: LeaderboardGameBreakdown[] = [...(perPlayer.get(player.id)?.entries() ?? [])]
+          .map(([gameId, points]) => {
+            const game = gamesMap.get(gameId);
+            return {
+              gameId,
+              gameTitle: game?.title ?? gameId,
+              emoji: game?.emoji ?? '🎮',
+              points: points.points,
+              scope: points.scope,
+            };
+          })
+          .filter((entry) => entry.points !== 0)
+          .sort((a, b) => b.points - a.points);
+
+        let individualScore = 0;
+        let teamSharedScore = 0;
+        for (const entry of breakdown) {
+          if (entry.scope === 'team') teamSharedScore += entry.points;
+          else individualScore += entry.points;
+        }
+
+        return {
+          player,
+          team: player.team_id ? (this.teamsById().get(player.team_id) ?? null) : null,
+          individualScore,
+          teamSharedScore,
+          totalScore: individualScore + teamSharedScore,
+          answeredCount: 0,
+          breakdown,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.totalScore - a.totalScore ||
+          a.player.name.localeCompare(b.player.name)
+      );
+  });
+
+  readonly teamLeaderboardByGame = computed<TeamLeaderboardDetail[]>(() => {
+    const teams = this.teams();
+    const players = this.players();
+    const gamesMap = new Map(this.games().map((g) => [g.id, g]));
+    const movieGameId = this.games().find((g) => g.game_type === 'movie')?.id ?? '';
+    const playerById = new Map(players.map((p) => [p.id, p]));
+
+    const perTeam = new Map<string, Map<string, { points: number; scope: 'individual' | 'team' }>>();
+    const bucket = (teamId: string, gameId: string, scope: 'individual' | 'team', points: number) => {
+      if (!perTeam.has(teamId)) perTeam.set(teamId, new Map());
+      const map = perTeam.get(teamId)!;
+      const current = map.get(gameId) ?? { points: 0, scope };
+      current.points += points;
+      current.scope = scope;
+      map.set(gameId, current);
+    };
+
+    for (const sub of this.submissions()) {
+      const isTeam = sub.participant_key.startsWith('team:') && sub.team_id !== null;
+      if (isTeam && sub.team_id) bucket(sub.team_id, sub.game_id, 'team', sub.score ?? 0);
+      else if (sub.player_id) {
+        const teamId = playerById.get(sub.player_id)?.team_id;
+        if (teamId) bucket(teamId, sub.game_id, 'individual', sub.score ?? 0);
+      }
+    }
+
+    for (const entry of this.photoEntries()) {
+      const teamId = playerById.get(entry.player_id)?.team_id;
+      if (teamId) bucket(teamId, entry.game_id, 'individual', entry.score ?? 0);
+    }
+
+    for (const guess of this.movieGuesses()) {
+      if (guess.is_correct !== true) continue;
+      if (guess.participant_key.startsWith('team:') && guess.team_id)
+        bucket(guess.team_id, movieGameId, 'team', guess.points ?? 0);
+      else if (guess.player_id) {
+        const teamId = playerById.get(guess.player_id)?.team_id;
+        if (teamId) bucket(teamId, movieGameId, 'individual', guess.points ?? 0);
+      }
+    }
+
+    for (const action of this.playerActions()) {
+      if (action.is_validated !== true) continue;
+      const teamId = playerById.get(action.player_id)?.team_id;
+      if (teamId) bucket(teamId, action.game_id, 'individual', action.points ?? 0);
+    }
+
+    const memberCounts = new Map<string, number>();
+    for (const player of players) {
+      if (player.team_id) memberCounts.set(player.team_id, (memberCounts.get(player.team_id) ?? 0) + 1);
+    }
+
+    return teams
+      .map((team) => {
+        const breakdown: LeaderboardGameBreakdown[] = [...(perTeam.get(team.id)?.entries() ?? [])]
+          .map(([gameId, points]) => {
+            const game = gamesMap.get(gameId);
+            return {
+              gameId,
+              gameTitle: game?.title ?? gameId,
+              emoji: game?.emoji ?? '🎮',
+              points: points.points,
+              scope: points.scope,
+            };
+          })
+          .filter((entry) => entry.points !== 0)
+          .sort((a, b) => b.points - a.points);
+
+        let individualScore = 0;
+        let teamSharedScore = 0;
+        for (const entry of breakdown) {
+          if (entry.scope === 'team') teamSharedScore += entry.points;
+          else individualScore += entry.points;
+        }
+
+        return {
+          team,
+          memberCount: memberCounts.get(team.id) ?? 0,
+          totalScore: individualScore + teamSharedScore,
+          answeredCount: 0,
+          breakdown,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.totalScore - a.totalScore ||
+          b.memberCount - a.memberCount ||
+          a.team.name.localeCompare(b.team.name)
       );
   });
 
@@ -1419,33 +1595,129 @@ export class PartyDataService {
     const playersMap = this.playersById();
     const teamsMap = this.teamsById();
     const questionsMap = new Map(this.questions().map((q) => [q.id, q.label]));
+    const postersMap = new Map(this.moviePosters().map((p) => [p.id, p]));
 
     const escape = (val: string) => `"${val.replace(/"/g, '""')}"`;
-    const rows = [
-      ['Jeu', 'Portée', 'Équipe', 'Soumis par', 'Question', 'Réponse', 'Score', 'Mis à jour'],
-      ...this.submissions().map((s) => {
-        const isTeam = s.participant_key.startsWith('team:') && s.team_id !== null;
-        return [
-          gamesMap.get(s.game_id) ?? s.game_id,
-          isTeam ? 'Équipe (partagé)' : 'Individuel',
-          s.team_id ? (teamsMap.get(s.team_id)?.name ?? '') : '',
-          playersMap.get(s.player_id)?.name ?? s.player_id,
-          questionsMap.get(s.question_id) ?? s.question_id,
-          s.answer,
-          s.score === null ? '' : String(s.score),
-          new Date(s.updated_at).toLocaleString('fr-FR'),
-        ];
-      }),
+    const rows: string[][] = [
+      [
+        'Jeu',
+        'Type',
+        'Portée',
+        'Équipe',
+        'Soumis par',
+        'Détail / Question',
+        'Réponse / Défi',
+        'Points',
+        'Statut',
+        'Mis à jour',
+      ],
     ];
+
+    const pushRow = (
+      gameId: string,
+      type: string,
+      scope: string,
+      teamId: string | null,
+      playerId: string,
+      detail: string,
+      value: string,
+      points: number | null,
+      status: string,
+      updatedAt: string
+    ) => {
+      rows.push([
+        gamesMap.get(gameId) ?? gameId,
+        type,
+        scope,
+        teamId ? (teamsMap.get(teamId)?.name ?? '') : '',
+        playersMap.get(playerId)?.name ?? playerId,
+        detail,
+        value,
+        points === null ? '' : String(points),
+        status,
+        new Date(updatedAt).toLocaleString('fr-FR'),
+      ]);
+    };
+
+    for (const s of this.submissions()) {
+      const isTeam = s.participant_key.startsWith('team:') && s.team_id !== null;
+      pushRow(
+        s.game_id,
+        'Réponse',
+        isTeam ? 'Équipe (partagé)' : 'Individuel',
+        s.team_id,
+        s.player_id,
+        questionsMap.get(s.question_id) ?? s.question_id,
+        s.answer,
+        s.score,
+        '',
+        s.updated_at
+      );
+    }
+
+    for (const entry of this.photoEntries()) {
+      pushRow(
+        entry.game_id,
+        'Photo',
+        'Individuel',
+        null,
+        entry.player_id,
+        entry.caption || '(sans légende)',
+        '',
+        entry.score,
+        entry.score === null ? 'En attente de notation' : 'Notée',
+        entry.updated_at
+      );
+    }
+
+    for (const guess of this.movieGuesses()) {
+      const poster = postersMap.get(guess.poster_id);
+      const isTeam = guess.participant_key.startsWith('team:') && guess.team_id !== null;
+      pushRow(
+        this.movieGameId(),
+        'Proposition cinéma',
+        isTeam ? 'Équipe (partagé)' : 'Individuel',
+        guess.team_id,
+        guess.player_id,
+        poster ? `${poster.official_title} (${poster.year})` : guess.poster_id,
+        guess.proposal || '(vide)',
+        guess.points,
+        guess.is_correct === true
+          ? 'Correct'
+          : guess.is_correct === false
+            ? 'Incorrect'
+            : 'En attente de validation',
+        guess.updated_at
+      );
+    }
+
+    for (const action of this.playerActions()) {
+      pushRow(
+        action.game_id,
+        'Défi action',
+        'Individuel',
+        null,
+        action.player_id,
+        action.action_text,
+        '',
+        action.points,
+        action.is_validated === true ? 'Validé' : action.is_validated === false ? 'Refusé' : 'En attente',
+        action.updated_at
+      );
+    }
 
     const csv = '\uFEFF' + rows.map((r) => r.map(escape).join(';')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `reveillon-2027-reponses-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `reveillon-2027-export-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  private movieGameId(): string {
+    return this.games().find((g) => g.game_type === 'movie')?.id ?? '';
   }
 
   /** Redimensionne/compresse les photos smartphone (max 1600px JPEG 82%) pour un envoi rapide */
