@@ -201,37 +201,65 @@ export class PartyDataService {
   });
 
   readonly playerLeaderboard = computed<PlayerLeaderboardRow[]>(() => {
-    const allSubs = this.submissions();
+    const players = this.players();
     const teamsMap = this.teamsById();
+    const submissions = this.submissions();
+    const photos = this.photoEntries();
+    const guesses = this.movieGuesses();
+    const actions = this.playerActions();
 
-    return this.players()
+    const individual = new Map<string, number>();
+    const teamShared = new Map<string, number>();
+    const answered = new Map<string, number>();
+    const add = (map: Map<string, number>, key: string, value: number) =>
+      map.set(key, (map.get(key) ?? 0) + value);
+    const membersOf = (teamId: string) => players.filter((p) => p.team_id === teamId);
+
+    for (const sub of submissions) {
+      const isTeamSub = sub.participant_key.startsWith('team:') && sub.team_id !== null;
+      if (isTeamSub) {
+        const members = sub.team_id ? membersOf(sub.team_id) : [];
+        for (const player of members) {
+          add(teamShared, player.id, sub.score ?? 0);
+          if (sub.answer.trim().length > 0) add(answered, player.id, 1);
+        }
+      } else if (sub.player_id) {
+        add(individual, sub.player_id, sub.score ?? 0);
+        if (sub.answer.trim().length > 0) add(answered, sub.player_id, 1);
+      }
+    }
+
+    for (const entry of photos) {
+      add(individual, entry.player_id, entry.score ?? 0);
+    }
+
+    for (const guess of guesses) {
+      if (guess.is_correct !== true) continue;
+      const points = guess.points ?? 0;
+      if (guess.participant_key.startsWith('team:') && guess.team_id) {
+        for (const player of membersOf(guess.team_id)) add(teamShared, player.id, points);
+      } else if (guess.player_id) {
+        add(individual, guess.player_id, points);
+      }
+    }
+
+    for (const action of actions) {
+      if (action.is_validated !== true) continue;
+      add(individual, action.player_id, action.points ?? 0);
+    }
+
+    return players
       .map((player) => {
         const team = player.team_id ? (teamsMap.get(player.team_id) ?? null) : null;
-        let individualScore = 0;
-        let teamSharedScore = 0;
-        let answeredCount = 0;
-
-        for (const sub of allSubs) {
-          const isTeamSub = sub.participant_key.startsWith('team:') && sub.team_id !== null;
-          const matchesTeam = isTeamSub && player.team_id !== null && sub.team_id === player.team_id;
-          const matchesIndividual = !isTeamSub && sub.player_id === player.id;
-
-          if (matchesTeam) {
-            teamSharedScore += sub.score ?? 0;
-            if (sub.answer.trim().length > 0) answeredCount++;
-          } else if (matchesIndividual) {
-            individualScore += sub.score ?? 0;
-            if (sub.answer.trim().length > 0) answeredCount++;
-          }
-        }
-
+        const individualScore = individual.get(player.id) ?? 0;
+        const teamSharedScore = teamShared.get(player.id) ?? 0;
         return {
           player,
           team,
           individualScore,
           teamSharedScore,
           totalScore: individualScore + teamSharedScore,
-          answeredCount,
+          answeredCount: answered.get(player.id) ?? 0,
         };
       })
       .sort(
@@ -243,37 +271,71 @@ export class PartyDataService {
   });
 
   readonly teamLeaderboard = computed<TeamLeaderboardRow[]>(() => {
-    const allSubs = this.submissions();
-    const allPlayers = this.players();
+    const teams = this.teams();
+    const players = this.players();
+    const submissions = this.submissions();
+    const photos = this.photoEntries();
+    const guesses = this.movieGuesses();
+    const actions = this.playerActions();
 
-    return this.teams()
-      .map((team) => {
-        const memberIds = new Set(allPlayers.filter((p) => p.team_id === team.id).map((p) => p.id));
-        let totalScore = 0;
-        let answeredCount = 0;
+    const playerById = new Map(players.map((p) => [p.id, p]));
+    const teamScore = new Map<string, number>();
+    const teamAnswered = new Map<string, number>();
+    const add = (teamId: string, value: number) =>
+      teamScore.set(teamId, (teamScore.get(teamId) ?? 0) + value);
+    const addAnswered = (teamId: string) =>
+      teamAnswered.set(teamId, (teamAnswered.get(teamId) ?? 0) + 1);
 
-        for (const sub of allSubs) {
-          const isTeamSub = sub.participant_key.startsWith('team:') && sub.team_id === team.id;
-          const isMemberIndividualSub =
-            !sub.participant_key.startsWith('team:') && memberIds.has(sub.player_id);
-
-          if (isTeamSub || isMemberIndividualSub) {
-            totalScore += sub.score ?? 0;
-            if (sub.answer.trim().length > 0) answeredCount++;
-          }
+    for (const sub of submissions) {
+      if (sub.participant_key.startsWith('team:') && sub.team_id) {
+        add(sub.team_id, sub.score ?? 0);
+        if (sub.answer.trim().length > 0) addAnswered(sub.team_id);
+      } else if (sub.player_id) {
+        const teamId = playerById.get(sub.player_id)?.team_id;
+        if (teamId) {
+          add(teamId, sub.score ?? 0);
+          if (sub.answer.trim().length > 0) addAnswered(teamId);
         }
+      }
+    }
 
-        return {
-          team,
-          memberCount: memberIds.size,
-          totalScore,
-          answeredCount,
-        };
-      })
+    for (const entry of photos) {
+      const teamId = playerById.get(entry.player_id)?.team_id;
+      if (teamId) add(teamId, entry.score ?? 0);
+    }
+
+    for (const guess of guesses) {
+      if (guess.is_correct !== true) continue;
+      if (guess.participant_key.startsWith('team:') && guess.team_id) {
+        add(guess.team_id, guess.points ?? 0);
+      } else if (guess.player_id) {
+        const teamId = playerById.get(guess.player_id)?.team_id;
+        if (teamId) add(teamId, guess.points ?? 0);
+      }
+    }
+
+    for (const action of actions) {
+      if (action.is_validated !== true) continue;
+      const teamId = playerById.get(action.player_id)?.team_id;
+      if (teamId) add(teamId, action.points ?? 0);
+    }
+
+    const memberCounts = new Map<string, number>();
+    for (const player of players) {
+      if (player.team_id) memberCounts.set(player.team_id, (memberCounts.get(player.team_id) ?? 0) + 1);
+    }
+
+    return teams
+      .map((team) => ({
+        team,
+        memberCount: memberCounts.get(team.id) ?? 0,
+        totalScore: teamScore.get(team.id) ?? 0,
+        answeredCount: teamAnswered.get(team.id) ?? 0,
+      }))
       .sort(
         (a, b) =>
           b.totalScore - a.totalScore ||
-          b.answeredCount - a.answeredCount ||
+          b.memberCount - a.memberCount ||
           a.team.name.localeCompare(b.team.name)
       );
   });
