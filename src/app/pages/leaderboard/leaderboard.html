@@ -34,8 +34,18 @@
                     {{ row.individualScore }} solo · {{ row.teamSharedScore }} équipe
                   </p>
                 </div>
+                @if (photoByPlayer().get(row.player.id); as thumb) {
+                  <button
+                    type="button"
+                    class="thumb-btn"
+                    (click)="openLightbox(thumb.image_url, thumb.caption || row.player.name)"
+                    [attr.aria-label]="'Agrandir la photo de ' + row.player.name"
+                  >
+                    <img [src]="thumb.image_url" [alt]="thumb.caption || row.player.name" class="thumb" />
+                  </button>
+                }
               </div>
-              <span class="badge badge--gold lb-score">{{ formatPoints(row.totalScore) }}</span>
+            <span class="badge badge--gold lb-score">{{ formatPoints(row.totalScore) }}</span>
             </div>
 
             <ul class="breakdown">
@@ -94,5 +104,15 @@
         }
       </div>
     }
+  }
+
+  @if (lightboxUrl(); as url) {
+    <div class="lightbox" (click)="closeLightbox()" role="dialog" aria-modal="true">
+      <button type="button" class="lightbox__close" (click)="closeLightbox()" aria-label="Fermer">✕</button>
+      <img [src]="url" [alt]="lightboxCaption() || 'Photo'" class="lightbox__img" (click)="$event.stopPropagation()" />
+      @if (lightboxCaption()) {
+        <p class="lightbox__caption" (click)="$event.stopPropagation()">{{ lightboxCaption() }}</p>
+      }
+    </div>
   }
 </div>

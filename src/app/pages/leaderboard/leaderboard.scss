@@ -74,6 +74,72 @@
   white-space: nowrap;
 }
 
+.thumb-btn {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  overflow: hidden;
+  background: none;
+  cursor: zoom-in;
+  line-height: 0;
+  transition: transform 0.15s ease;
+}
+
+.thumb-btn:hover {
+  transform: scale(1.05);
+}
+
+.thumb {
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  display: block;
+  border-radius: 999px;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.86);
+  cursor: zoom-out;
+}
+
+.lightbox__img {
+  max-width: min(92vw, 900px);
+  max-height: 78vh;
+  object-fit: contain;
+  border-radius: 12px;
+  cursor: default;
+}
+
+.lightbox__close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.lightbox__caption {
+  color: #fff;
+  text-align: center;
+  max-width: min(92vw, 900px);
+}
+
 @media (max-width: 520px) {
   .leaderboard-row__head {
     align-items: stretch;
